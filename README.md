@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# dumpster.
 
-## Getting Started
+A minimal journaling web app with a lava-lamp gradient background where people can dump thoughts and attach photo stacks.
 
-First, run the development server:
+## What v1 Includes
+
+- Centered composer with `dump it.` call-to-action
+- Moving gradient light background with subtle texture
+- Auth-gated save flow (Google OAuth + Email magic link)
+- Photo attachments (max 5, JPG/PNG/WEBP up to 8MB each)
+- Flip-to-front photo stack with remove action before saving
+- Snap-scroll timeline (one card per viewport)
+- Entry CRUD (create, edit, delete)
+- Connected timeline card style with left white connector line
+- Default folder bootstrapping (`landfield`)
+- Future-ready database placeholders for voice memos and sketches
+- Burger menu with disabled placeholders for Calendar/Monthly/Yearly views
+
+## Tech Stack
+
+- [Next.js](https://nextjs.org/) App Router + TypeScript
+- [Supabase](https://supabase.com/) Auth, Postgres, and Storage
+- Ready for deployment on [Vercel](https://vercel.com/)
+
+## Local Setup
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Create a Supabase project (free tier).
+
+3. Run the SQL migration in Supabase SQL Editor:
+
+- Open [supabase/migrations/202604110101_dumpster_v1.sql](./supabase/migrations/202604110101_dumpster_v1.sql)
+- Run the full script once
+
+This creates all tables, RLS policies, and the `entry-photos` storage bucket.
+
+4. Configure Auth providers in Supabase:
+
+- Enable `Google` provider
+- Enable `Email` provider (magic link)
+- Add redirect URLs for local and production domains
+
+5. Configure environment variables:
+
+```bash
+cp .env.example .env.local
+```
+
+Fill `.env.local`:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+6. Start dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy to Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push this project to GitHub.
+2. Import the repo in Vercel.
+3. Add these environment variables in Vercel project settings:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. Deploy.
 
-## Learn More
+## Notes
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Guest users can type, but saving requires account signup/login.
+- Photo and sketch controls are account-gated in UI.
+- Sketching and voice memo tables are prepared in schema, but UI is intentionally not enabled in v1.
