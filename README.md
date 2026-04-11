@@ -6,7 +6,7 @@ A minimal journaling web app with a lava-lamp gradient background where people c
 
 - Centered composer with `dump it.` call-to-action
 - Moving gradient light background with subtle texture
-- Auth-gated save flow (Google OAuth + Email magic link)
+- Auth-gated save flow (Google OAuth + Email/password)
 - Photo attachments (max 5, JPG/PNG/WEBP up to 8MB each)
 - Flip-to-front photo stack with remove action before saving
 - Snap-scroll timeline (one card per viewport)
@@ -42,7 +42,7 @@ This creates all tables, RLS policies, and the `entry-photos` storage bucket.
 4. Configure Auth providers in Supabase:
 
 - Enable `Google` provider
-- Enable `Email` provider (magic link)
+- Enable `Email` provider (email/password)
 - Add redirect URLs for local and production domains
 
 5. Configure environment variables:

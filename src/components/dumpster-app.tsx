@@ -1,6 +1,7 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
-import type { ChangeEvent, KeyboardEvent } from "react";
+import type { CSSProperties, ChangeEvent, KeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import clsx from "clsx";
@@ -12,17 +13,29 @@ import type {
   EntryRecord,
   EntryWithPhotos,
   FolderRecord,
+  ProfileRecord,
+  ProfileWithAvatar,
 } from "@/lib/types";
 import { PhotoStack, type StackPhoto } from "./photo-stack";
 import styles from "./dumpster-app.module.css";
 
 const PHOTO_BUCKET = "entry-photos";
+const PROFILE_BUCKET = "profile-photos";
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_SIZE_MB = 8;
 const MAX_PHOTO_SIZE_BYTES = MAX_PHOTO_SIZE_MB * 1024 * 1024;
+const MAX_AVATAR_SIZE_MB = 5;
+const MAX_AVATAR_SIZE_BYTES = MAX_AVATAR_SIZE_MB * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DRAFT_STORAGE_KEY = "dumpster:draft-body";
 const PENDING_STORAGE_KEY = "dumpster:pending-submit";
+const ENTRY_BATCH_SIZE = 4;
+
+type ConfirmDialogState =
+  | { kind: "idle" }
+  | { kind: "delete-draft-photo"; photoId: string }
+  | { kind: "delete-entry"; entry: EntryWithPhotos }
+  | { kind: "delete-selected-photo"; entryId: string; photo: EntryPhotoWithUrl };
 
 function toErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) {
@@ -39,8 +52,38 @@ function sanitizeFileName(fileName: string): string {
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
-    timeStyle: "short",
   }).format(new Date(value));
+}
+
+function toLocalDateTimeInputValue(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.valueOf())) {
+    return "";
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hour = String(date.getHours()).padStart(2, "0");
+  const minute = String(date.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+function getStorageFileName(storagePath: string): string {
+  const parts = storagePath.split("/");
+  return parts[parts.length - 1] ?? "photo.jpg";
+}
+
+function getAvatarExtension(mimeType: string): string {
+  switch (mimeType) {
+    case "image/png":
+      return "png";
+    case "image/webp":
+      return "webp";
+    default:
+      return "jpg";
+  }
 }
 
 export function DumpsterApp() {
@@ -49,13 +92,26 @@ export function DumpsterApp() {
   const [session, setSession] = useState<Session | null>(null);
 
   const [draftBody, setDraftBody] = useState("");
+  const [composerInputHeight, setComposerInputHeight] = useState(248);
+  const [isComposerToolsOpen, setIsComposerToolsOpen] = useState(false);
   const [draftPhotos, setDraftPhotos] = useState<DraftPhoto[]>([]);
   const draftPhotosRef = useRef<DraftPhoto[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const composerToolsRef = useRef<HTMLDivElement | null>(null);
 
   const [folders, setFolders] = useState<FolderRecord[]>([]);
   const [defaultFolderId, setDefaultFolderId] = useState<string | null>(null);
   const [entries, setEntries] = useState<EntryWithPhotos[]>([]);
+
+  const [profile, setProfile] = useState<ProfileWithAvatar | null>(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileDisplayNameDraft, setProfileDisplayNameDraft] = useState("");
+  const [profileAvatarDraftFile, setProfileAvatarDraftFile] = useState<File | null>(null);
+  const [profileAvatarDraftUrl, setProfileAvatarDraftUrl] = useState<string | null>(null);
+  const [isProfileAvatarRemoved, setIsProfileAvatarRemoved] = useState(false);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const profileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -63,8 +119,12 @@ export function DumpsterApp() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState(false);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [isAuthBusy, setIsAuthBusy] = useState(false);
+
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>({ kind: "idle" });
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
 
   const [isSavingEntry, setIsSavingEntry] = useState(false);
   const [isLoadingEntries, setIsLoadingEntries] = useState(false);
@@ -72,14 +132,175 @@ export function DumpsterApp() {
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState("");
+  const [editingDateTime, setEditingDateTime] = useState("");
+  const [editingInputHeight, setEditingInputHeight] = useState(206);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [busyEntryId, setBusyEntryId] = useState<string | null>(null);
+  const [visibleEntryCount, setVisibleEntryCount] = useState(ENTRY_BATCH_SIZE);
+  const [sectionVisibility, setSectionVisibility] = useState<Record<string, number>>({ composer: 1 });
+  const [selectedPhotoEntryId, setSelectedPhotoEntryId] = useState<string | null>(null);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const [isPhotoZoomed, setIsPhotoZoomed] = useState(false);
+  const [showHeaderLogo, setShowHeaderLogo] = useState(false);
+  const [isNearTop, setIsNearTop] = useState(true);
 
   const autoSubmitLockRef = useRef(false);
   const supabaseRef = useRef<SupabaseClient | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLElement | null>(null);
+  const sectionVisibilityRef = useRef<Record<string, number>>({ composer: 1 });
+  const cardNodesRef = useRef<Record<string, HTMLElement | null>>({});
+  const loadMoreTriggerRef = useRef<HTMLDivElement | null>(null);
+  const wheelAccumulatorRef = useRef(0);
+  const wheelLockUntilRef = useRef(0);
+  const spotlightFrameRef = useRef<number | null>(null);
+  const requestSpotlightUpdateRef = useRef<() => void>(() => { });
 
   const canSubmit = draftBody.trim().length > 0 || draftPhotos.length > 0;
   const isAuthenticated = Boolean(session);
+  const visibleEntries = useMemo(
+    () => entries.slice(0, Math.max(0, visibleEntryCount)),
+    [entries, visibleEntryCount],
+  );
+  const selectedPhotoEntry = useMemo(
+    () =>
+      selectedPhotoEntryId
+        ? entries.find((entry) => entry.id === selectedPhotoEntryId) ?? null
+        : null,
+    [entries, selectedPhotoEntryId],
+  );
+  const selectedPhotoEntryPhotos = useMemo(
+    () => selectedPhotoEntry?.entry_photos.filter((photo) => photo.signed_url) ?? [],
+    [selectedPhotoEntry],
+  );
+  const selectedPhoto = useMemo(
+    () =>
+      selectedPhotoEntryPhotos.find((photo) => photo.id === selectedPhotoId) ??
+      selectedPhotoEntryPhotos[0] ??
+      null,
+    [selectedPhotoEntryPhotos, selectedPhotoId],
+  );
+  const selectedPhotoIndex = useMemo(
+    () =>
+      selectedPhoto ? selectedPhotoEntryPhotos.findIndex((photo) => photo.id === selectedPhoto.id) : -1,
+    [selectedPhoto, selectedPhotoEntryPhotos],
+  );
+
+  const activeSectionId = useMemo(() => {
+    const ids = ["composer", ...visibleEntries.map((entry) => entry.id)];
+    let winner = ids[0] ?? "composer";
+    let winnerRatio = -1;
+
+    for (const id of ids) {
+      const ratio = sectionVisibility[id] ?? 0;
+      if (ratio > winnerRatio) {
+        winnerRatio = ratio;
+        winner = id;
+      }
+    }
+
+    return winner;
+  }, [sectionVisibility, visibleEntries]);
+  const isComposerFocus = activeSectionId === "composer" && isNearTop;
+
+  const profileDisplayName = profile?.display_name?.trim() ?? "";
+  const accountLabel = isAuthenticated
+    ? profileDisplayName || session?.user.email || "signed in"
+    : "guest mode";
+  const profileAvatarUrl = profile?.avatar_url ?? null;
+  const profileModalAvatarUrl = profileAvatarDraftUrl
+    ? profileAvatarDraftUrl
+    : isProfileAvatarRemoved
+      ? null
+      : profileAvatarUrl;
+
+  const confirmDialogCopy = useMemo(() => {
+    switch (confirmDialog.kind) {
+      case "delete-draft-photo":
+        return {
+          title: "Remove draft photo?",
+          description: "This photo will be removed from your current draft.",
+          confirmLabel: "Remove",
+        };
+      case "delete-entry":
+        return {
+          title: "Delete this dump?",
+          description: "This will permanently delete the text and all attached photos.",
+          confirmLabel: "Delete",
+        };
+      case "delete-selected-photo":
+        return {
+          title: "Delete this photo?",
+          description: "This photo will be permanently removed from this dump.",
+          confirmLabel: "Delete",
+        };
+      default:
+        return {
+          title: "",
+          description: "",
+          confirmLabel: "Delete",
+        };
+    }
+  }, [confirmDialog.kind]);
+
+  const startTextareaResize = useCallback(
+    (target: "composer" | "edit", event: ReactMouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+
+      const startY = event.clientY;
+      const startHeight = target === "composer" ? composerInputHeight : editingInputHeight;
+      const minHeight = target === "composer" ? 180 : 140;
+      const maxHeight = 560;
+
+      const onMove = (moveEvent: MouseEvent) => {
+        const deltaY = moveEvent.clientY - startY;
+        const nextHeight = Math.max(minHeight, Math.min(maxHeight, startHeight + deltaY));
+
+        if (target === "composer") {
+          setComposerInputHeight(nextHeight);
+          return;
+        }
+
+        setEditingInputHeight(nextHeight);
+      };
+
+      const onUp = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    },
+    [composerInputHeight, editingInputHeight],
+  );
+
+  const setScrollerRef = useCallback((node: HTMLElement | null) => {
+    scrollerRef.current = node;
+  }, []);
+
+  const setSectionRef = useCallback(
+    (sectionId: string) => (node: HTMLElement | null) => {
+      if (!node) return;
+      node.dataset.sectionId = sectionId;
+      if (!(sectionId in sectionVisibilityRef.current)) {
+        sectionVisibilityRef.current[sectionId] = sectionId === "composer" ? 1 : 0;
+      }
+    },
+    [],
+  );
+
+  const setCardRef = useCallback(
+    (sectionId: string) => (node: HTMLElement | null) => {
+      if (node) {
+        cardNodesRef.current[sectionId] = node;
+        return;
+      }
+
+      delete cardNodesRef.current[sectionId];
+    },
+    [],
+  );
 
   const composerStackPhotos = useMemo<StackPhoto[]>(
     () =>
@@ -108,6 +329,16 @@ export function DumpsterApp() {
     }
 
     window.localStorage.removeItem(PENDING_STORAGE_KEY);
+  }, []);
+
+  const clearProfileAvatarDraft = useCallback(() => {
+    setProfileAvatarDraftFile(null);
+    setProfileAvatarDraftUrl((previous) => {
+      if (previous) {
+        URL.revokeObjectURL(previous);
+      }
+      return null;
+    });
   }, []);
 
   const clearDraftPhotos = useCallback(() => {
@@ -245,6 +476,57 @@ export function DumpsterApp() {
     }
   }, []);
 
+  const loadProfile = useCallback(async (userId: string) => {
+    const supabase = supabaseRef.current;
+    if (!supabase) return;
+
+    try {
+      const { data: existing, error: readError } = await supabase
+        .from("profiles")
+        .select("user_id, display_name, avatar_path, created_at, updated_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (readError) {
+        throw readError;
+      }
+
+      let profileRecord = existing as ProfileRecord | null;
+
+      if (!profileRecord) {
+        const { data: created, error: createError } = await supabase
+          .from("profiles")
+          .insert({ user_id: userId })
+          .select("user_id, display_name, avatar_path, created_at, updated_at")
+          .single();
+
+        if (createError) {
+          throw createError;
+        }
+
+        profileRecord = created as ProfileRecord;
+      }
+
+      let avatarUrl: string | null = null;
+      if (profileRecord.avatar_path) {
+        const { data: signedData, error: signedError } = await supabase
+          .storage
+          .from(PROFILE_BUCKET)
+          .createSignedUrl(profileRecord.avatar_path, 60 * 60);
+
+        avatarUrl = signedError ? null : signedData.signedUrl;
+      }
+
+      setProfile({
+        ...profileRecord,
+        avatar_url: avatarUrl,
+      });
+    } catch (error) {
+      setTimelineNotice(toErrorMessage(error));
+      setProfile(null);
+    }
+  }, []);
+
   const submitEntry = useCallback(async () => {
     const supabase = supabaseRef.current;
     const userId = session?.user.id;
@@ -351,6 +633,245 @@ export function DumpsterApp() {
     session?.user.id,
   ]);
 
+  const removeDraftPhotoNow = useCallback((photoId: string) => {
+    setDraftPhotos((previous) => {
+      const target = previous.find((photo) => photo.id === photoId);
+      if (target) {
+        URL.revokeObjectURL(target.preview_url);
+      }
+
+      return previous.filter((photo) => photo.id !== photoId);
+    });
+  }, []);
+
+  const deleteEntryNow = useCallback(
+    async (entry: EntryWithPhotos) => {
+      const supabase = supabaseRef.current;
+      const userId = session?.user.id;
+      if (!supabase || !userId) return;
+
+      setBusyEntryId(entry.id);
+
+      try {
+        const { error } = await supabase
+          .from("entries")
+          .delete()
+          .eq("id", entry.id)
+          .eq("user_id", userId);
+
+        if (error) {
+          throw error;
+        }
+
+        const paths = entry.entry_photos.map((photo) => photo.storage_path);
+        if (paths.length > 0) {
+          await supabase.storage.from(PHOTO_BUCKET).remove(paths);
+        }
+
+        if (editingEntryId === entry.id) {
+          setEditingEntryId(null);
+          setEditingBody("");
+          setEditingDateTime("");
+        }
+
+        if (selectedPhotoEntryId === entry.id) {
+          setSelectedPhotoEntryId(null);
+          setSelectedPhotoId(null);
+          setIsPhotoZoomed(false);
+        }
+
+        await loadEntries(userId);
+      } catch (error) {
+        setTimelineNotice(toErrorMessage(error));
+      } finally {
+        setBusyEntryId(null);
+      }
+    },
+    [editingEntryId, loadEntries, selectedPhotoEntryId, session?.user.id],
+  );
+
+  const handleRemoveEntryPhoto = useCallback(
+    async (entryId: string, photo: EntryPhotoWithUrl) => {
+      const supabase = supabaseRef.current;
+      const userId = session?.user.id;
+      if (!supabase || !userId) return;
+
+      setBusyEntryId(entryId);
+
+      try {
+        const { error } = await supabase
+          .from("entry_photos")
+          .delete()
+          .eq("id", photo.id)
+          .eq("entry_id", entryId)
+          .eq("user_id", userId);
+
+        if (error) {
+          throw error;
+        }
+
+        await supabase.storage.from(PHOTO_BUCKET).remove([photo.storage_path]);
+        await loadEntries(userId);
+      } catch (error) {
+        setTimelineNotice(toErrorMessage(error));
+      } finally {
+        setBusyEntryId(null);
+      }
+    },
+    [loadEntries, session?.user.id],
+  );
+
+  const closeConfirmDialog = useCallback(() => {
+    if (isConfirmBusy) return;
+    setConfirmDialog({ kind: "idle" });
+  }, [isConfirmBusy]);
+
+  const handleConfirmDialog = useCallback(async () => {
+    if (confirmDialog.kind === "idle") return;
+
+    setIsConfirmBusy(true);
+    try {
+      if (confirmDialog.kind === "delete-draft-photo") {
+        removeDraftPhotoNow(confirmDialog.photoId);
+      }
+
+      if (confirmDialog.kind === "delete-entry") {
+        await deleteEntryNow(confirmDialog.entry);
+      }
+
+      if (confirmDialog.kind === "delete-selected-photo") {
+        await handleRemoveEntryPhoto(confirmDialog.entryId, confirmDialog.photo);
+      }
+
+      setConfirmDialog({ kind: "idle" });
+    } finally {
+      setIsConfirmBusy(false);
+    }
+  }, [confirmDialog, deleteEntryNow, handleRemoveEntryPhoto, removeDraftPhotoNow]);
+
+  const closeProfileModal = useCallback(() => {
+    if (isSavingProfile) return;
+    setIsProfileModalOpen(false);
+    setProfileNotice(null);
+    setProfileDisplayNameDraft("");
+    setIsProfileAvatarRemoved(false);
+    clearProfileAvatarDraft();
+  }, [clearProfileAvatarDraft, isSavingProfile]);
+
+  const openProfileModal = useCallback(() => {
+    setIsMenuOpen(false);
+    setIsComposerToolsOpen(false);
+    setProfileNotice(null);
+    setProfileDisplayNameDraft(profile?.display_name ?? "");
+    setIsProfileAvatarRemoved(false);
+    clearProfileAvatarDraft();
+    setIsProfileModalOpen(true);
+  }, [clearProfileAvatarDraft, profile?.display_name]);
+
+  const handleProfileAvatarPick = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setProfileNotice("Use JPG, PNG, or WEBP for your profile photo.");
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_SIZE_BYTES) {
+      setProfileNotice(`Profile photo must be under ${MAX_AVATAR_SIZE_MB}MB.`);
+      return;
+    }
+
+    setProfileNotice(null);
+    setIsProfileAvatarRemoved(false);
+    setProfileAvatarDraftFile(file);
+    setProfileAvatarDraftUrl((previous) => {
+      if (previous) {
+        URL.revokeObjectURL(previous);
+      }
+      return URL.createObjectURL(file);
+    });
+  }, []);
+
+  const handleSaveProfile = useCallback(async () => {
+    const supabase = supabaseRef.current;
+    const userId = session?.user.id;
+
+    if (!supabase || !userId) {
+      return;
+    }
+
+    setIsSavingProfile(true);
+    setProfileNotice(null);
+
+    const trimmedName = profileDisplayNameDraft.trim();
+    const previousAvatarPath = profile?.avatar_path ?? null;
+    let nextAvatarPath = previousAvatarPath;
+    let uploadedAvatarPath: string | null = null;
+
+    try {
+      if (profileAvatarDraftFile) {
+        const extension = getAvatarExtension(profileAvatarDraftFile.type);
+        const avatarPath = `${userId}/avatar-${Date.now()}.${extension}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from(PROFILE_BUCKET)
+          .upload(avatarPath, profileAvatarDraftFile, {
+            contentType: profileAvatarDraftFile.type,
+            upsert: false,
+          });
+
+        if (uploadError) {
+          throw uploadError;
+        }
+
+        uploadedAvatarPath = avatarPath;
+        nextAvatarPath = avatarPath;
+      } else if (isProfileAvatarRemoved) {
+        nextAvatarPath = null;
+      }
+
+      const { error: updateError } = await supabase.from("profiles").upsert(
+        {
+          user_id: userId,
+          display_name: trimmedName.length > 0 ? trimmedName : null,
+          avatar_path: nextAvatarPath,
+        },
+        { onConflict: "user_id" },
+      );
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      if (previousAvatarPath && previousAvatarPath !== nextAvatarPath) {
+        await supabase.storage.from(PROFILE_BUCKET).remove([previousAvatarPath]);
+      }
+
+      await loadProfile(userId);
+      closeProfileModal();
+    } catch (error) {
+      if (uploadedAvatarPath) {
+        await supabase.storage.from(PROFILE_BUCKET).remove([uploadedAvatarPath]);
+      }
+      setProfileNotice(toErrorMessage(error));
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }, [
+    closeProfileModal,
+    isProfileAvatarRemoved,
+    loadProfile,
+    profile?.avatar_path,
+    profileAvatarDraftFile,
+    profileDisplayNameDraft,
+    session?.user.id,
+  ]);
+
   useEffect(() => {
     draftPhotosRef.current = draftPhotos;
   }, [draftPhotos]);
@@ -362,6 +883,14 @@ export function DumpsterApp() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (profileAvatarDraftUrl) {
+        URL.revokeObjectURL(profileAvatarDraftUrl);
+      }
+    };
+  }, [profileAvatarDraftUrl]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -447,18 +976,23 @@ export function DumpsterApp() {
       setFolders([]);
       setDefaultFolderId(null);
       setEntries([]);
+      setIsComposerToolsOpen(false);
+      setProfile(null);
+      setIsProfileModalOpen(false);
+      setProfileNotice(null);
+      clearProfileAvatarDraft();
       return;
     }
 
     void (async () => {
       try {
         await ensureDefaultFolder(userId);
-        await loadEntries(userId);
+        await Promise.all([loadEntries(userId), loadProfile(userId)]);
       } catch (error) {
         setTimelineNotice(toErrorMessage(error));
       }
     })();
-  }, [ensureDefaultFolder, loadEntries, session?.user.id]);
+  }, [clearProfileAvatarDraft, ensureDefaultFolder, loadEntries, loadProfile, session?.user.id]);
 
   useEffect(() => {
     if (!session || !pendingSubmit || autoSubmitLockRef.current) {
@@ -493,7 +1027,292 @@ export function DumpsterApp() {
     };
   }, [isMenuOpen]);
 
+  useEffect(() => {
+    if (!isComposerToolsOpen) return;
+
+    const handleOutsideClick = (event: globalThis.MouseEvent) => {
+      if (!composerToolsRef.current) return;
+      if (!composerToolsRef.current.contains(event.target as Node)) {
+        setIsComposerToolsOpen(false);
+      }
+    };
+
+    window.addEventListener("mousedown", handleOutsideClick);
+    return () => {
+      window.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, [isComposerToolsOpen]);
+
+  useEffect(() => {
+    if (!editingEntryId) return;
+
+    const handleOutsideUnfocus = (event: globalThis.MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+
+      if (target.closest("[data-timeline-card='true']")) return;
+      if (target.closest("[data-photo-stack-root='true']")) return;
+      if (target.closest("[data-photo-overlay='true']")) return;
+      if (target.closest("[data-modal-root='true']")) return;
+
+      setEditingEntryId(null);
+      setEditingBody("");
+      setEditingDateTime("");
+    };
+
+    window.addEventListener("mousedown", handleOutsideUnfocus);
+    return () => {
+      window.removeEventListener("mousedown", handleOutsideUnfocus);
+    };
+  }, [editingEntryId]);
+
+  useEffect(() => {
+    setVisibleEntryCount(Math.min(ENTRY_BATCH_SIZE, entries.length));
+  }, [entries.length]);
+
+  useEffect(() => {
+    if (!selectedPhotoEntryId) return;
+
+    if (!selectedPhotoEntry || selectedPhotoEntryPhotos.length === 0) {
+      setSelectedPhotoEntryId(null);
+      setSelectedPhotoId(null);
+      setIsPhotoZoomed(false);
+      return;
+    }
+
+    if (!selectedPhoto || !selectedPhotoId) {
+      setSelectedPhotoId(selectedPhotoEntryPhotos[0].id);
+    }
+  }, [
+    selectedPhoto,
+    selectedPhotoEntry,
+    selectedPhotoEntryId,
+    selectedPhotoEntryPhotos,
+    selectedPhotoId,
+  ]);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    if (!("composer" in sectionVisibilityRef.current)) {
+      sectionVisibilityRef.current.composer = 1;
+    }
+    setSectionVisibility({ ...sectionVisibilityRef.current });
+
+    const thresholds = Array.from({ length: 21 }, (_, index) => index / 20);
+
+    const observer = new IntersectionObserver(
+      (entriesFromObserver) => {
+        for (const item of entriesFromObserver) {
+          const sectionId = (item.target as HTMLElement).dataset.sectionId;
+          if (!sectionId) continue;
+          sectionVisibilityRef.current[sectionId] = item.intersectionRatio;
+        }
+        setSectionVisibility({ ...sectionVisibilityRef.current });
+        requestSpotlightUpdateRef.current();
+      },
+      {
+        root: scroller,
+        threshold: thresholds,
+      },
+    );
+
+    const sections = scroller.querySelectorAll("[data-section-id]");
+    for (const section of sections) {
+      observer.observe(section);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [visibleEntries.length]);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const trigger = loadMoreTriggerRef.current;
+
+    if (!scroller || !trigger) return;
+    if (visibleEntryCount >= entries.length) return;
+
+    const observer = new IntersectionObserver(
+      (observerEntries) => {
+        const entry = observerEntries[0];
+        if (!entry?.isIntersecting) return;
+
+        setVisibleEntryCount((current) => Math.min(current + ENTRY_BATCH_SIZE, entries.length));
+      },
+      {
+        root: scroller,
+        threshold: 0.1,
+        rootMargin: "120px 0px 220px 0px",
+      },
+    );
+
+    observer.observe(trigger);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [entries.length, visibleEntryCount]);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const onWheel = (event: WheelEvent) => {
+      const now = Date.now();
+      if (now < wheelLockUntilRef.current) {
+        event.preventDefault();
+        return;
+      }
+
+      if (Math.abs(event.deltaY) >= 48 && event.deltaMode === 0) {
+        wheelAccumulatorRef.current = 0;
+        return;
+      }
+
+      wheelAccumulatorRef.current += event.deltaY;
+
+      if (Math.abs(wheelAccumulatorRef.current) < 42) {
+        return;
+      }
+
+      event.preventDefault();
+      const direction = Math.sign(wheelAccumulatorRef.current) || 1;
+      wheelAccumulatorRef.current = 0;
+      wheelLockUntilRef.current = now + 240;
+
+      scroller.scrollBy({
+        top: direction * Math.min(scroller.clientHeight * 0.62, 520),
+        behavior: "smooth",
+      });
+    };
+
+    scroller.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      scroller.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    const scroller = scrollerRef.current;
+    if (!shell || !scroller) return;
+
+    const clamp = (value: number, minimum: number, maximum: number) =>
+      Math.max(minimum, Math.min(maximum, value));
+
+    const updateSpotlight = () => {
+      const sectionIds = ["composer", ...visibleEntries.map((entry) => entry.id)];
+      const cards = sectionIds
+        .map((id) => {
+          const node = cardNodesRef.current[id];
+          return node ? { id, node } : null;
+        })
+        .filter((item): item is { id: string; node: HTMLElement } => Boolean(item));
+
+      if (cards.length === 0) return;
+
+      const viewH = window.innerHeight;
+      const viewW = window.innerWidth;
+      const viewCenterY = viewH * 0.44;
+
+      const measured = cards.map(({ id, node }) => {
+        const rect = node.getBoundingClientRect();
+        const cardCenterY = rect.top + rect.height / 2;
+        return { id, node, rect, dist: Math.abs(cardCenterY - viewCenterY) };
+      });
+      measured.sort((a, b) => a.dist - b.dist);
+
+      const a = measured[0];
+      if (!a) return;
+      const b = measured[1] ?? null;
+
+      const aCx = a.rect.left + a.rect.width / 2;
+      const aCy = a.rect.top + a.rect.height / 2;
+
+      let spotX = aCx;
+      let spotY = aCy;
+
+      if (b && b.dist < viewH * 0.9) {
+        const bCx = b.rect.left + b.rect.width / 2;
+        const bCy = b.rect.top + b.rect.height / 2;
+        const total = a.dist + b.dist;
+        const t = total > 0 ? a.dist / total : 0;
+        spotX = aCx + (bCx - aCx) * t;
+        spotY = aCy + (bCy - aCy) * t;
+      }
+
+      const spotRx = clamp(a.rect.width * 0.56 + 200, 330, viewW * 0.44 + 50);
+      const spotRy = clamp(Math.max(a.rect.height * 0.62, 450), 350, viewH * 0.44 + 50);
+
+      shell.style.setProperty("--spot-x", `${Math.round(spotX)}px`);
+      shell.style.setProperty("--spot-y", `${Math.round(spotY)}px`);
+      shell.style.setProperty("--spot-rx", `${Math.round(spotRx)}px`);
+      shell.style.setProperty("--spot-ry", `${Math.round(spotRy)}px`);
+
+      for (const node of Object.values(cardNodesRef.current)) {
+        if (!node) continue;
+        const rect = node.getBoundingClientRect();
+        const localX = spotX - rect.left;
+        const localY = spotY - rect.top;
+        node.style.setProperty("--spot-local-x", `${Math.round(localX)}px`);
+        node.style.setProperty("--spot-local-y", `${Math.round(localY)}px`);
+      }
+    };
+
+    const requestSpotlightUpdate = () => {
+      if (spotlightFrameRef.current !== null) return;
+
+      spotlightFrameRef.current = window.requestAnimationFrame(() => {
+        spotlightFrameRef.current = null;
+        updateSpotlight();
+      });
+    };
+
+    requestSpotlightUpdateRef.current = requestSpotlightUpdate;
+    requestSpotlightUpdate();
+
+    scroller.addEventListener("scroll", requestSpotlightUpdate, { passive: true });
+    window.addEventListener("resize", requestSpotlightUpdate);
+
+    return () => {
+      scroller.removeEventListener("scroll", requestSpotlightUpdate);
+      window.removeEventListener("resize", requestSpotlightUpdate);
+      requestSpotlightUpdateRef.current = () => { };
+      if (spotlightFrameRef.current !== null) {
+        window.cancelAnimationFrame(spotlightFrameRef.current);
+        spotlightFrameRef.current = null;
+      }
+    };
+  }, [visibleEntries]);
+
+  useEffect(() => {
+    requestSpotlightUpdateRef.current();
+  }, [sectionVisibility, visibleEntries.length]);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const onScroll = () => {
+      const scrollTop = scroller.scrollTop;
+      setShowHeaderLogo(scrollTop > 22);
+      setIsNearTop(scrollTop < 64);
+      requestSpotlightUpdateRef.current();
+    };
+
+    onScroll();
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
   const handleTrySubmit = useCallback(async () => {
+    setIsComposerToolsOpen(false);
+
     if (!canSubmit) {
       setTimelineNotice("Write something before you dump it.");
       return;
@@ -522,6 +1341,7 @@ export function DumpsterApp() {
 
   const handleAttachPhotos = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
+      setIsComposerToolsOpen(false);
       const selectedFiles = Array.from(event.target.files ?? []);
       event.target.value = "";
 
@@ -574,17 +1394,6 @@ export function DumpsterApp() {
     [draftPhotos.length, session],
   );
 
-  const handleRemoveDraftPhoto = useCallback((photoId: string) => {
-    setDraftPhotos((previous) => {
-      const target = previous.find((photo) => photo.id === photoId);
-      if (target) {
-        URL.revokeObjectURL(target.preview_url);
-      }
-
-      return previous.filter((photo) => photo.id !== photoId);
-    });
-  }, []);
-
   const handleGoogleSignIn = useCallback(async () => {
     const supabase = supabaseRef.current;
     if (!supabase) return;
@@ -614,13 +1423,18 @@ export function DumpsterApp() {
     }
   }, [draftBody, persistPendingFlag]);
 
-  const handleMagicLink = useCallback(async () => {
+  const handleEmailPasswordSignIn = useCallback(async () => {
     const supabase = supabaseRef.current;
     if (!supabase) return;
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setAuthNotice("Enter your email to receive the magic link.");
+      setAuthNotice("Enter your email.");
+      return;
+    }
+
+    if (!password) {
+      setAuthNotice("Enter your password.");
       return;
     }
 
@@ -628,74 +1442,70 @@ export function DumpsterApp() {
     setAuthNotice(null);
 
     try {
-      const { error } = await supabase.auth.signInWithOtp({
+      const { error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
-        options: {
-          emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
-        },
+        password,
       });
 
       if (error) {
         throw error;
       }
 
-      setAuthNotice("Magic link sent. Open your email, then return here.");
+      setAuthNotice("Signed in.");
     } catch (error) {
       setAuthNotice(toErrorMessage(error));
     } finally {
       setIsAuthBusy(false);
     }
-  }, [email]);
+  }, [email, password]);
+
+  const handleEmailPasswordSignUp = useCallback(async () => {
+    const supabase = supabaseRef.current;
+    if (!supabase) return;
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setAuthNotice("Enter your email.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setAuthNotice("Use a password with at least 6 characters.");
+      return;
+    }
+
+    setIsAuthBusy(true);
+    setAuthNotice(null);
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (data.session) {
+        setAuthNotice("Account created and signed in.");
+      } else {
+        setAuthNotice("Account created. Confirm your email if required, then sign in.");
+      }
+    } catch (error) {
+      setAuthNotice(toErrorMessage(error));
+    } finally {
+      setIsAuthBusy(false);
+    }
+  }, [email, password]);
 
   const closeAuthModal = useCallback(() => {
     setIsAuthModalOpen(false);
     setAuthNotice(null);
     setEmail("");
+    setPassword("");
     clearPendingSubmit();
   }, [clearPendingSubmit]);
-
-  const handleDeleteEntry = useCallback(
-    async (entry: EntryWithPhotos) => {
-      const supabase = supabaseRef.current;
-      const userId = session?.user.id;
-      if (!supabase || !userId) return;
-
-      if (!window.confirm("Delete this dump?")) {
-        return;
-      }
-
-      setBusyEntryId(entry.id);
-
-      try {
-        const { error } = await supabase
-          .from("entries")
-          .delete()
-          .eq("id", entry.id)
-          .eq("user_id", userId);
-
-        if (error) {
-          throw error;
-        }
-
-        const paths = entry.entry_photos.map((photo) => photo.storage_path);
-        if (paths.length > 0) {
-          await supabase.storage.from(PHOTO_BUCKET).remove(paths);
-        }
-
-        if (editingEntryId === entry.id) {
-          setEditingEntryId(null);
-          setEditingBody("");
-        }
-
-        await loadEntries(userId);
-      } catch (error) {
-        setTimelineNotice(toErrorMessage(error));
-      } finally {
-        setBusyEntryId(null);
-      }
-    },
-    [editingEntryId, loadEntries, session?.user.id],
-  );
 
   const handleSaveEdit = useCallback(async () => {
     const supabase = supabaseRef.current;
@@ -711,12 +1521,27 @@ export function DumpsterApp() {
       return;
     }
 
+    if (!editingDateTime) {
+      setTimelineNotice("Pick a date and time for this dump.");
+      return;
+    }
+
+    const createdAt = new Date(editingDateTime);
+    if (Number.isNaN(createdAt.valueOf())) {
+      setTimelineNotice("Invalid date/time.");
+      return;
+    }
+
     setIsSavingEdit(true);
 
     try {
       const { error } = await supabase
         .from("entries")
-        .update({ body, updated_at: new Date().toISOString() })
+        .update({
+          body,
+          created_at: createdAt.toISOString(),
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", editingEntryId)
         .eq("user_id", userId);
 
@@ -726,44 +1551,44 @@ export function DumpsterApp() {
 
       setEditingEntryId(null);
       setEditingBody("");
+      setEditingDateTime("");
       await loadEntries(userId);
     } catch (error) {
       setTimelineNotice(toErrorMessage(error));
     } finally {
       setIsSavingEdit(false);
     }
-  }, [editingBody, editingEntryId, loadEntries, session?.user.id]);
+  }, [editingBody, editingDateTime, editingEntryId, loadEntries, session?.user.id]);
 
-  const handleRemoveEntryPhoto = useCallback(
-    async (entryId: string, photo: EntryPhotoWithUrl) => {
-      const supabase = supabaseRef.current;
-      const userId = session?.user.id;
-      if (!supabase || !userId) return;
+  const openPhotoPanel = useCallback((entryId: string, photoId: string) => {
+    setSelectedPhotoEntryId(entryId);
+    setSelectedPhotoId(photoId);
+    setIsPhotoZoomed(false);
+  }, []);
 
-      setBusyEntryId(entryId);
+  const closePhotoPanel = useCallback(() => {
+    setSelectedPhotoEntryId(null);
+    setSelectedPhotoId(null);
+    setIsPhotoZoomed(false);
+  }, []);
 
-      try {
-        const { error } = await supabase
-          .from("entry_photos")
-          .delete()
-          .eq("id", photo.id)
-          .eq("entry_id", entryId)
-          .eq("user_id", userId);
+  const showPrevPhoto = useCallback(() => {
+    if (selectedPhotoIndex <= 0) return;
+    const previous = selectedPhotoEntryPhotos[selectedPhotoIndex - 1];
+    if (!previous) return;
 
-        if (error) {
-          throw error;
-        }
+    setSelectedPhotoId(previous.id);
+    setIsPhotoZoomed(false);
+  }, [selectedPhotoEntryPhotos, selectedPhotoIndex]);
 
-        await supabase.storage.from(PHOTO_BUCKET).remove([photo.storage_path]);
-        await loadEntries(userId);
-      } catch (error) {
-        setTimelineNotice(toErrorMessage(error));
-      } finally {
-        setBusyEntryId(null);
-      }
-    },
-    [loadEntries, session?.user.id],
-  );
+  const showNextPhoto = useCallback(() => {
+    if (selectedPhotoIndex < 0 || selectedPhotoIndex >= selectedPhotoEntryPhotos.length - 1) return;
+    const next = selectedPhotoEntryPhotos[selectedPhotoIndex + 1];
+    if (!next) return;
+
+    setSelectedPhotoId(next.id);
+    setIsPhotoZoomed(false);
+  }, [selectedPhotoEntryPhotos, selectedPhotoIndex]);
 
   const handleSignOut = useCallback(async () => {
     const supabase = supabaseRef.current;
@@ -776,9 +1601,16 @@ export function DumpsterApp() {
     }
 
     setIsMenuOpen(false);
+    setIsComposerToolsOpen(false);
     setEditingEntryId(null);
     setEditingBody("");
-  }, []);
+    setEditingDateTime("");
+    setProfile(null);
+    setIsProfileModalOpen(false);
+    setProfileNotice(null);
+    clearProfileAvatarDraft();
+    closePhotoPanel();
+  }, [clearProfileAvatarDraft, closePhotoPanel]);
 
   if (isMissingSupabaseEnv) {
     return (
@@ -797,14 +1629,22 @@ export function DumpsterApp() {
   }
 
   return (
-    <div className={styles.shell}>
+    <div ref={shellRef} className={clsx(styles.shell, isComposerFocus && styles.composerFocus)}>
       <div className={styles.lavaBackdrop} />
       <div className={styles.texture} />
+      <div className={styles.theaterMask} />
 
       <header className={styles.topBar}>
         <div className={styles.accountState}>
-          {isAuthenticated ? session?.user.email ?? "signed in" : "guest mode"}
+          <span
+            className={clsx(styles.accountAvatar, !profileAvatarUrl && styles.accountAvatarFallback)}
+            aria-hidden="true"
+          >
+            {profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : null}
+          </span>
+          <span className={styles.accountIdentity}>{accountLabel}</span>
         </div>
+        <div className={clsx(styles.topLogo, showHeaderLogo && styles.topLogoVisible)}>dumpster.</div>
         <div ref={menuRef} className={styles.menuRoot}>
           <button
             type="button"
@@ -813,7 +1653,9 @@ export function DumpsterApp() {
             aria-expanded={isMenuOpen}
             aria-label="Open menu"
           >
-            menu
+            <span className={styles.menuLine} />
+            <span className={styles.menuLine} />
+            <span className={styles.menuLine} />
           </button>
           {isMenuOpen ? (
             <div className={styles.menuPanel}>
@@ -828,6 +1670,18 @@ export function DumpsterApp() {
               </button>
               <button type="button" className={styles.menuItem} disabled>
                 Yearly (soon)
+              </button>
+              <div className={styles.menuDivider} />
+              <button
+                type="button"
+                className={styles.menuItem}
+                disabled={!isAuthenticated}
+                onClick={openProfileModal}
+              >
+                Profile
+              </button>
+              <button type="button" className={styles.menuItem} disabled>
+                Customization (soon)
               </button>
               <div className={styles.menuDivider} />
               {isAuthenticated ? (
@@ -851,10 +1705,17 @@ export function DumpsterApp() {
         </div>
       </header>
 
-      <main className={styles.snapScroller}>
-        <section className={styles.snapSection}>
+      <main ref={setScrollerRef} className={styles.snapScroller}>
+        <section
+          ref={setSectionRef("composer")}
+          data-section-id="composer"
+          className={clsx(
+            styles.snapSection,
+            activeSectionId === "composer" ? styles.spotlightActive : styles.spotlightDim,
+          )}
+        >
           <div className={styles.sectionInner}>
-            <div className={styles.titleBlock}>
+            <div className={clsx(styles.titleBlock, showHeaderLogo && styles.titleBlockScrolled)}>
               <h1>dumpster.</h1>
               <p>
                 dump your ideas, thoughts, or journal.
@@ -864,7 +1725,12 @@ export function DumpsterApp() {
             </div>
 
             <div className={styles.composerWrap}>
-              <article className={styles.card}>
+              <div className={clsx(styles.timelineRail, styles.composerRail)} aria-hidden="true">
+                <span className={clsx(styles.railSegment, styles.railTop, styles.railTopHidden)} />
+                <span className={clsx(styles.railSegment, styles.railMiddle)} />
+                <span className={clsx(styles.railSegment, styles.railBottom)} />
+              </div>
+              <article ref={setCardRef("composer")} className={styles.card}>
                 <label htmlFor="dumpster-composer" className={styles.label}>
                   what&apos;s on your mind?
                 </label>
@@ -875,7 +1741,14 @@ export function DumpsterApp() {
                   value={draftBody}
                   onChange={(event) => setDraftBody(event.target.value)}
                   onKeyDown={handleComposerKeyDown}
-                  rows={7}
+                  style={{ height: `${composerInputHeight}px` }}
+                  rows={6}
+                />
+                <button
+                  type="button"
+                  className={styles.resizeDivider}
+                  onMouseDown={(event) => startTextareaResize("composer", event)}
+                  aria-label="Resize dump input"
                 />
                 <div className={styles.cardFooter}>
                   <div className={styles.controlsLeft}>
@@ -888,27 +1761,46 @@ export function DumpsterApp() {
                       onChange={handleAttachPhotos}
                       disabled={!isAuthenticated}
                     />
-                    <button
-                      type="button"
-                      className={styles.iconButton}
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={!isAuthenticated}
-                      title={
-                        isAuthenticated
-                          ? "Attach photos"
-                          : "Create an account to attach photos and sketches."
-                      }
-                    >
-                      img
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.iconButton}
-                      disabled
-                      title="Sketching is coming soon. Account required."
-                    >
-                      sk
-                    </button>
+                    <div ref={composerToolsRef} className={styles.pinMenu}>
+                      <button
+                        type="button"
+                        className={styles.pinButton}
+                        onClick={() => setIsComposerToolsOpen((value) => !value)}
+                        aria-expanded={isComposerToolsOpen}
+                        aria-label="Open quick tools"
+                      >
+                        <span className={styles.pinGlyph} aria-hidden="true" />
+                      </button>
+
+                      {isComposerToolsOpen ? (
+                        <div className={styles.pinPanel}>
+                          <button
+                            type="button"
+                            className={styles.pinPanelItem}
+                            onClick={() => {
+                              setIsComposerToolsOpen(false);
+                              fileInputRef.current?.click();
+                            }}
+                            disabled={!isAuthenticated}
+                            title={
+                              isAuthenticated
+                                ? "Attach photos"
+                                : "Create an account to attach photos and sketches."
+                            }
+                          >
+                            Attach photo
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.pinPanelItem}
+                            disabled
+                            title="Sketching is coming soon. Account required."
+                          >
+                            Sketch (soon)
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                     <span className={styles.photoMeta}>
                       {draftPhotos.length > 0
                         ? `${draftPhotos.length} photo${draftPhotos.length > 1 ? "s" : ""} attached`
@@ -934,7 +1826,9 @@ export function DumpsterApp() {
                 <PhotoStack
                   photos={composerStackPhotos}
                   className={styles.composerStack}
-                  onRemovePhoto={handleRemoveDraftPhoto}
+                  onRemovePhoto={(photoId) => {
+                    setConfirmDialog({ kind: "delete-draft-photo", photoId });
+                  }}
                 />
               ) : null}
             </div>
@@ -949,19 +1843,25 @@ export function DumpsterApp() {
         </section>
 
         {isLoadingEntries ? (
-          <section className={styles.snapSection}>
+          <section className={styles.snapSection} data-section-id="loading">
             <div className={styles.emptyState}>loading your timeline...</div>
           </section>
         ) : null}
 
         {!isLoadingEntries && entries.length === 0 ? (
-          <section className={styles.snapSection}>
+          <section className={styles.snapSection} data-section-id="empty">
             <div className={styles.emptyState}>your timeline is empty. first dump starts it.</div>
           </section>
         ) : null}
 
-        {entries.map((entry) => {
+        {visibleEntries.map((entry) => {
           const isEditing = editingEntryId === entry.id;
+          const visibility = sectionVisibility[entry.id] ?? 0;
+          const revealRatio = Math.max(0.08, Math.min(1, (visibility - 0.05) / 0.75));
+          const entryFolderName = folders.find((folder) => folder.id === entry.folder_id)?.name ?? "landfield";
+          const revealStyle = {
+            "--reveal": `${revealRatio}`,
+          } as CSSProperties;
           const stackPhotos: StackPhoto[] = entry.entry_photos
             .filter((photo) => photo.signed_url)
             .map((photo, index) => ({
@@ -971,73 +1871,98 @@ export function DumpsterApp() {
             }));
 
           return (
-            <section key={entry.id} className={styles.snapSection}>
-              <div className={styles.timelineWrap}>
-                <article className={clsx(styles.card, styles.timelineCard)}>
-                  <header className={styles.timelineHeader}>
-                    <span>{formatDate(entry.created_at)}</span>
-                    <span>{activeFolderName}</span>
-                  </header>
-
+            <section
+              key={entry.id}
+              ref={setSectionRef(entry.id)}
+              data-section-id={entry.id}
+              className={clsx(
+                styles.snapSection,
+                activeSectionId === entry.id ? styles.spotlightActive : styles.spotlightDim,
+              )}
+            >
+              <div className={styles.timelineWrap} style={revealStyle}>
+                <div className={styles.timelineRail} aria-hidden="true">
+                  <span className={clsx(styles.railSegment, styles.railTop)} />
+                  <span className={clsx(styles.railSegment, styles.railMiddle)} />
+                  <span className={clsx(styles.railSegment, styles.railBottom)} />
+                </div>
+                <div className={styles.lineDate}>{formatDate(entry.created_at)}</div>
+                <article
+                  ref={setCardRef(entry.id)}
+                  className={clsx(styles.card, styles.timelineCard)}
+                  data-timeline-card="true"
+                  onClick={() => {
+                    if (!isEditing) {
+                      setEditingEntryId(entry.id);
+                      setEditingBody(entry.body);
+                      setEditingDateTime(toLocalDateTimeInputValue(entry.created_at));
+                      setEditingInputHeight(206);
+                    }
+                  }}
+                >
                   {isEditing ? (
-                    <textarea
-                      className={clsx(styles.textarea, styles.editTextarea)}
-                      value={editingBody}
-                      onChange={(event) => setEditingBody(event.target.value)}
-                      rows={7}
-                    />
+                    <>
+                      <div className={styles.editMetaRow}>
+                        <label htmlFor={`edit-date-${entry.id}`} className={styles.dateLabel}>
+                          date + time
+                        </label>
+                        <input
+                          id={`edit-date-${entry.id}`}
+                          type="datetime-local"
+                          className={styles.dateInput}
+                          value={editingDateTime}
+                          onChange={(event) => setEditingDateTime(event.target.value)}
+                          onClick={(event) => event.stopPropagation()}
+                        />
+                      </div>
+                      <textarea
+                        className={clsx(styles.textarea, styles.editTextarea)}
+                        value={editingBody}
+                        onChange={(event) => setEditingBody(event.target.value)}
+                        style={{ height: `${editingInputHeight}px` }}
+                        rows={5}
+                        onClick={(event) => event.stopPropagation()}
+                      />
+                      <button
+                        type="button"
+                        className={styles.resizeDivider}
+                        onMouseDown={(event) => {
+                          event.stopPropagation();
+                          startTextareaResize("edit", event);
+                        }}
+                        aria-label="Resize card input"
+                      />
+                    </>
                   ) : (
                     <p className={styles.entryBody}>{entry.body}</p>
                   )}
 
                   <div className={styles.timelineActions}>
+                    <span className={styles.folderBadge}>{entryFolderName}</span>
                     {isEditing ? (
-                      <>
-                        <button
-                          type="button"
-                          className={styles.ghostButton}
-                          onClick={() => {
-                            setEditingEntryId(null);
-                            setEditingBody("");
-                          }}
-                          disabled={isSavingEdit}
-                        >
-                          cancel
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.submitButton}
-                          onClick={() => {
-                            void handleSaveEdit();
-                          }}
-                          disabled={isSavingEdit}
-                        >
-                          {isSavingEdit ? "saving..." : "save"}
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        className={styles.submitButton}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleSaveEdit();
+                        }}
+                        disabled={isSavingEdit}
+                      >
+                        {isSavingEdit ? "dumping..." : "dump it."}
+                      </button>
                     ) : (
-                      <>
-                        <button
-                          type="button"
-                          className={styles.ghostButton}
-                          onClick={() => {
-                            setEditingEntryId(entry.id);
-                            setEditingBody(entry.body);
-                          }}
-                        >
-                          edit
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.dangerButton}
-                          onClick={() => {
-                            void handleDeleteEntry(entry);
-                          }}
-                          disabled={busyEntryId === entry.id}
-                        >
-                          delete
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        className={styles.dangerButton}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setConfirmDialog({ kind: "delete-entry", entry });
+                        }}
+                        disabled={busyEntryId === entry.id}
+                      >
+                        delete
+                      </button>
                     )}
                   </div>
                 </article>
@@ -1046,16 +1971,9 @@ export function DumpsterApp() {
                   <PhotoStack
                     photos={stackPhotos}
                     className={styles.timelineStack}
-                    onRemovePhoto={
-                      isEditing
-                        ? (photoId) => {
-                            const photo = entry.entry_photos.find((item) => item.id === photoId);
-                            if (photo) {
-                              void handleRemoveEntryPhoto(entry.id, photo);
-                            }
-                          }
-                        : undefined
-                    }
+                    onSelectPhoto={(photoId) => {
+                      openPhotoPanel(entry.id, photoId);
+                    }}
                     disabled={busyEntryId === entry.id}
                   />
                 ) : null}
@@ -1063,10 +1981,217 @@ export function DumpsterApp() {
             </section>
           );
         })}
+
+        {!isLoadingEntries && visibleEntryCount < entries.length ? (
+          <section className={styles.loadMoreSection}>
+            <div ref={loadMoreTriggerRef} className={styles.loadMoreTrigger} />
+            <p className={styles.loadingMoreLabel}>loading more dumps...</p>
+          </section>
+        ) : null}
+
+        {visibleEntries.length > 0 ? <section className={styles.endSpacer} /> : null}
       </main>
 
+      {selectedPhotoEntry && selectedPhoto ? (
+        <div className={styles.photoOverlay} data-photo-overlay="true" onClick={closePhotoPanel}>
+          <section className={styles.photoModal} onClick={(event) => event.stopPropagation()}>
+            <div className={styles.photoModalHeader}>
+              <strong>{formatDate(selectedPhotoEntry.created_at)}</strong>
+              <button type="button" className={styles.modalClose} onClick={closePhotoPanel}>
+                close
+              </button>
+            </div>
+
+            <div className={clsx(styles.photoModalPreview, isPhotoZoomed && styles.photoModalPreviewZoomed)}>
+              <button
+                type="button"
+                className={styles.photoNav}
+                onClick={showPrevPhoto}
+                disabled={selectedPhotoIndex <= 0}
+              >
+                {"<"}
+              </button>
+              <button
+                type="button"
+                className={styles.photoModalImageButton}
+                onClick={() => setIsPhotoZoomed((value) => !value)}
+                title={isPhotoZoomed ? "Zoom out" : "Zoom in"}
+              >
+                <img
+                  key={selectedPhoto.id}
+                  src={selectedPhoto.signed_url ?? ""}
+                  alt="Selected dump photo"
+                  className={styles.photoModalImage}
+                />
+              </button>
+              <button
+                type="button"
+                className={styles.photoNav}
+                onClick={showNextPhoto}
+                disabled={selectedPhotoIndex >= selectedPhotoEntryPhotos.length - 1}
+              >
+                {">"}
+              </button>
+            </div>
+
+            <div className={styles.photoModalActions}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setIsPhotoZoomed((value) => !value)}
+              >
+                {isPhotoZoomed ? "zoom out" : "zoom"}
+              </button>
+              <a
+                href={selectedPhoto.signed_url ?? "#"}
+                download={getStorageFileName(selectedPhoto.storage_path)}
+                className={styles.ghostButton}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                download
+              </a>
+              <button
+                type="button"
+                className={styles.dangerButton}
+                onClick={() => {
+                  setConfirmDialog({
+                    kind: "delete-selected-photo",
+                    entryId: selectedPhotoEntry.id,
+                    photo: selectedPhoto,
+                  });
+                }}
+              >
+                delete
+              </button>
+            </div>
+
+            <div className={styles.photoModalThumbs}>
+              {selectedPhotoEntryPhotos.map((photo) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  className={clsx(styles.photoThumb, photo.id === selectedPhoto.id && styles.photoThumbActive)}
+                  onClick={() => {
+                    setSelectedPhotoId(photo.id);
+                    setIsPhotoZoomed(false);
+                  }}
+                >
+                  <img src={photo.signed_url ?? ""} alt="Photo thumbnail" />
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {isProfileModalOpen ? (
+        <div
+          className={styles.modalBackdrop}
+          data-modal-root="true"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeProfileModal();
+            }
+          }}
+        >
+          <div className={clsx(styles.modalCard, styles.profileCard)}>
+            <h2>profile</h2>
+
+            <div className={styles.profileAvatarRow}>
+              <span
+                className={clsx(styles.profileAvatarPreview, !profileModalAvatarUrl && styles.accountAvatarFallback)}
+                aria-hidden="true"
+              >
+                {profileModalAvatarUrl ? <img src={profileModalAvatarUrl} alt="Profile preview" /> : null}
+              </span>
+              <div className={styles.profileAvatarActions}>
+                <input
+                  ref={profileInputRef}
+                  className={styles.hiddenInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleProfileAvatarPick}
+                />
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={() => profileInputRef.current?.click()}
+                  disabled={isSavingProfile}
+                >
+                  upload photo
+                </button>
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  disabled={isSavingProfile || (!profileModalAvatarUrl && !profileAvatarDraftFile)}
+                  onClick={() => {
+                    setProfileNotice(null);
+                    setIsProfileAvatarRemoved(true);
+                    clearProfileAvatarDraft();
+                  }}
+                >
+                  remove photo
+                </button>
+              </div>
+            </div>
+
+            <label className={styles.fieldLabel} htmlFor="profile-display-name">
+              username
+            </label>
+            <input
+              id="profile-display-name"
+              type="text"
+              className={styles.emailInput}
+              placeholder="your name"
+              value={profileDisplayNameDraft}
+              onChange={(event) => setProfileDisplayNameDraft(event.target.value)}
+              disabled={isSavingProfile}
+            />
+
+            <label className={styles.fieldLabel} htmlFor="profile-email">
+              email
+            </label>
+            <input
+              id="profile-email"
+              type="email"
+              className={clsx(styles.emailInput, styles.readOnlyInput)}
+              value={session?.user.email ?? ""}
+              readOnly
+            />
+
+            <p className={styles.helperText}>
+              Profile photo supports JPG, PNG, WEBP up to {MAX_AVATAR_SIZE_MB}MB.
+            </p>
+
+            {profileNotice ? <p className={styles.notice}>{profileNotice}</p> : null}
+
+            <div className={styles.authActions}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={closeProfileModal}
+                disabled={isSavingProfile}
+              >
+                cancel
+              </button>
+              <button
+                type="button"
+                className={clsx(styles.submitButton, styles.authPrimary)}
+                onClick={() => {
+                  void handleSaveProfile();
+                }}
+                disabled={isSavingProfile}
+              >
+                {isSavingProfile ? "saving..." : "save profile"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {isAuthModalOpen ? (
-        <div className={styles.modalBackdrop}>
+        <div className={styles.modalBackdrop} data-modal-root="true">
           <div className={styles.modalCard}>
             <h2>sign up to save this dump</h2>
             <p>
@@ -1074,7 +2199,7 @@ export function DumpsterApp() {
             </p>
             <button
               type="button"
-              className={styles.submitButton}
+              className={clsx(styles.submitButton, styles.oauthButton)}
               onClick={() => {
                 void handleGoogleSignIn();
               }}
@@ -1083,7 +2208,7 @@ export function DumpsterApp() {
               continue with google
             </button>
 
-            <div className={styles.authDivider}>or email magic link</div>
+            <div className={styles.authDivider}>or email + password</div>
 
             <div className={styles.emailRow}>
               <input
@@ -1094,15 +2219,36 @@ export function DumpsterApp() {
                 className={styles.emailInput}
                 disabled={isAuthBusy}
               />
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="password"
+                className={styles.emailInput}
+                disabled={isAuthBusy}
+              />
+            </div>
+
+            <div className={styles.authActions}>
+              <button
+                type="button"
+                className={clsx(styles.submitButton, styles.authPrimary)}
+                onClick={() => {
+                  void handleEmailPasswordSignIn();
+                }}
+                disabled={isAuthBusy}
+              >
+                sign in
+              </button>
               <button
                 type="button"
                 className={styles.ghostButton}
                 onClick={() => {
-                  void handleMagicLink();
+                  void handleEmailPasswordSignUp();
                 }}
                 disabled={isAuthBusy}
               >
-                send link
+                create account
               </button>
             </div>
 
@@ -1112,6 +2258,43 @@ export function DumpsterApp() {
               not now
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {confirmDialog.kind !== "idle" ? (
+        <div
+          className={styles.modalBackdrop}
+          data-modal-root="true"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeConfirmDialog();
+            }
+          }}
+        >
+          <section className={styles.confirmCard}>
+            <h2>{confirmDialogCopy.title}</h2>
+            <p>{confirmDialogCopy.description}</p>
+            <div className={styles.confirmActions}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={closeConfirmDialog}
+                disabled={isConfirmBusy}
+              >
+                cancel
+              </button>
+              <button
+                type="button"
+                className={styles.dangerButton}
+                onClick={() => {
+                  void handleConfirmDialog();
+                }}
+                disabled={isConfirmBusy}
+              >
+                {isConfirmBusy ? "working..." : confirmDialogCopy.confirmLabel}
+              </button>
+            </div>
+          </section>
         </div>
       ) : null}
     </div>

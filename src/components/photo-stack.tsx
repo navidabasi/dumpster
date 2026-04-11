@@ -16,6 +16,7 @@ type PhotoStackProps = {
   photos: StackPhoto[];
   className?: string;
   onRemovePhoto?: (photoId: string) => void;
+  onSelectPhoto?: (photoId: string) => void;
   disabled?: boolean;
 };
 
@@ -23,6 +24,7 @@ export function PhotoStack({
   photos,
   className,
   onRemovePhoto,
+  onSelectPhoto,
   disabled = false,
 }: PhotoStackProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -38,7 +40,11 @@ export function PhotoStack({
   }
 
   return (
-    <div className={clsx(styles.stack, className)} aria-label="Attached photo stack">
+    <div
+      className={clsx(styles.stack, className)}
+      aria-label="Attached photo stack"
+      data-photo-stack-root="true"
+    >
       {photos.map((photo, index) => {
         const isActive = photo.id === activeId;
         const rotation = (index % 2 === 0 ? 1 : -1) * Math.max(3, 8 - index);
@@ -55,8 +61,9 @@ export function PhotoStack({
             className={clsx(styles.photoCard, isActive && styles.active, disabled && styles.disabled)}
             style={style}
             onClick={() => {
-              if (!disabled) {
+              if (!disabled && isActive) {
                 setSelectedId(photo.id);
+                onSelectPhoto?.(photo.id);
               }
             }}
             aria-label={isActive ? "Selected photo" : "Select photo"}

@@ -1,5 +1,12 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+
+const priestacy = localFont({
+  src: "../../public/fonts/Priestacy.otf",
+  variable: "--font-priestacy",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "dumpster.",
@@ -13,7 +20,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={priestacy.variable}>{children}</body>
     </html>
   );
 }

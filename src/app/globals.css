@@ -3,8 +3,8 @@
   --font-body: "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
   --ink: #fefef2;
   --muted-ink: rgba(254, 254, 242, 0.72);
-  --panel: rgba(255, 255, 255, 0.24);
-  --panel-border: rgba(255, 255, 255, 0.48);
+  --panel: rgba(255, 255, 255, 0.16);
+  --panel-border: rgba(255, 255, 255, 0.58);
   --button: #f8f3e9;
   --button-ink: #2f2c2a;
   --accent: #f4d68b;

@@ -32,6 +32,18 @@ export type EntryWithPhotos = Omit<EntryRecord, "entry_photos"> & {
   entry_photos: EntryPhotoWithUrl[];
 };
 
+export type ProfileRecord = {
+  user_id: string;
+  display_name: string | null;
+  avatar_path: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProfileWithAvatar = ProfileRecord & {
+  avatar_url: string | null;
+};
+
 export type DraftPhoto = {
   id: string;
   file: File;
