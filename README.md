@@ -12,7 +12,7 @@ A minimal journaling web app with a lava-lamp gradient background where people c
 - Snap-scroll timeline (one card per viewport)
 - Entry CRUD (create, edit, delete)
 - Connected timeline card style with left white connector line
-- Default folder bootstrapping (`landfield`)
+- Default folder bootstrapping (`landfill`)
 - Future-ready database placeholders for voice memos and sketches
 - Burger menu with disabled placeholders for Calendar/Monthly/Yearly views
 

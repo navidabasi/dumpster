@@ -1146,7 +1146,8 @@
   }
 
   .accountState {
-    max-width: 60vw;
+    /* prevent overlap with the absolutely-centered logo */
+    max-width: calc(50vw - 72px);
   }
 
   .accountAvatar {
@@ -1232,6 +1233,18 @@
     opacity: 1;
   }
 
+  .accountState {
+    /* on small phones keep account info well away from the centered logo */
+    max-width: calc(50vw - 64px);
+  }
+
+  .accountIdentity {
+    /* clip with ellipsis if still too long */
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* --- 2. Touch targets --- */
   .menuButton {
     width: 44px;
@@ -1295,14 +1308,23 @@
   .composerWrap,
   .timelineWrap {
     --stack-reserve: 12px;
-    --rail-x: calc(50% - (var(--rail-card-width) / 2) - 12px);
+    /* pin rail to left edge of the card */
+    --rail-x: 16px;
     width: 96vw;
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Rail on top of the card's left edge */
+  .timelineRail {
+    z-index: 5;
   }
 
   .card {
     width: 100%;
     padding: 14px;
+    /* extra left padding so card content clears the rail line */
+    padding-left: 38px;
     border-radius: 14px;
   }
 
@@ -1339,12 +1361,13 @@
   }
 
   .lineDate {
+    /* flow item above the card; aligned with card's left edge */
     position: static;
     transform: none;
-    margin-bottom: 6px;
-    font-size: 0.7rem;
     align-self: flex-start;
     padding-left: 4px;
+    margin-bottom: 4px;
+    font-size: 0.68rem;
   }
 
   .folderBadge {

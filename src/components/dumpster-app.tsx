@@ -5,7 +5,7 @@ import type { CSSProperties, ChangeEvent, KeyboardEvent, MouseEvent as ReactMous
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import clsx from "clsx";
-import { getNextLandfieldName } from "@/lib/folder-name";
+import { getNextlandfillName } from "@/lib/folder-name";
 import {
   getSupabaseBrowserClient,
   hasSupabasePublicEnv,
@@ -41,11 +41,11 @@ const ENTRY_BATCH_SIZE = 4;
 // Preload the startup sound at module level so it's decoded and ready before the user clicks
 const startupAudio = typeof window !== "undefined"
   ? (() => {
-      const a = new Audio(startupSoundData);
-      a.preload = "auto";
-      a.volume = 0.75;
-      return a;
-    })()
+    const a = new Audio(startupSoundData);
+    a.preload = "auto";
+    a.volume = 0.75;
+    return a;
+  })()
   : null;
 
 type ConfirmDialogState =
@@ -350,10 +350,10 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
   const activeFolderName = useMemo(() => {
     if (!defaultFolderId) {
-      return "landfield";
+      return "landfill";
     }
 
-    return folders.find((folder) => folder.id === defaultFolderId)?.name ?? "landfield";
+    return folders.find((folder) => folder.id === defaultFolderId)?.name ?? "landfill";
   }, [defaultFolderId, folders]);
 
   const persistPendingFlag = useCallback((value: boolean) => {
@@ -430,7 +430,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       return existingDefault;
     }
 
-    const newFolderName = getNextLandfieldName(existingFolders.map((folder) => folder.name));
+    const newFolderName = getNextlandfillName(existingFolders.map((folder) => folder.name));
     const { data: createdFolder, error: createError } = await supabase
       .from("folders")
       .insert({ user_id: userId, name: newFolderName, is_default: true })
@@ -1867,7 +1867,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                   onClick={() => {
                     if (!startupAudio) return;
                     startupAudio.currentTime = 0;
-                    startupAudio.play().catch(() => {});
+                    startupAudio.play().catch(() => { });
                   }}
                   style={{ height: `${composerInputHeight}px` }}
                   rows={6}
@@ -1986,7 +1986,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           const isEditing = editingEntryId === entry.id;
           const visibility = sectionVisibility[entry.id] ?? 0;
           const revealRatio = Math.max(0.08, Math.min(1, (visibility - 0.05) / 0.75));
-          const entryFolderName = folders.find((folder) => folder.id === entry.folder_id)?.name ?? "landfield";
+          const entryFolderName = folders.find((folder) => folder.id === entry.folder_id)?.name ?? "landfill";
           const revealStyle = {
             "--reveal": `${revealRatio}`,
           } as CSSProperties;

@@ -1,11 +1,11 @@
-const LANDFIELD_PATTERN = /^landfield(?:\s(\d+))?$/i;
+const landfill_PATTERN = /^landfill(?:\s(\d+))?$/i;
 
-export function getNextLandfieldName(existingNames: string[]): string {
+export function getNextlandfillName(existingNames: string[]): string {
   const normalized = existingNames.map((name) => name.trim()).filter(Boolean);
   const occupied = new Set<number>();
 
   for (const name of normalized) {
-    const match = name.match(LANDFIELD_PATTERN);
+    const match = name.match(landfill_PATTERN);
     if (!match) continue;
 
     const nextIndex = match[1] ? Number.parseInt(match[1], 10) : 1;
@@ -15,7 +15,7 @@ export function getNextLandfieldName(existingNames: string[]): string {
   }
 
   if (!occupied.has(1)) {
-    return "landfield";
+    return "landfill";
   }
 
   let counter = 2;
@@ -23,5 +23,5 @@ export function getNextLandfieldName(existingNames: string[]): string {
     counter += 1;
   }
 
-  return `landfield ${counter}`;
+  return `landfill ${counter}`;
 }

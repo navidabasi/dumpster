@@ -278,7 +278,7 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
                   <span className={styles.gridCardDate}>{formatCardDate(entry.created_at)}</span>
                   <span className={styles.gridCardBody}>{entry.body}</span>
                   <span className={styles.gridCardMeta}>
-                    <span className={styles.gridCardFolder}>{folderMap[entry.folder_id] ?? "landfield"}</span>
+                    <span className={styles.gridCardFolder}>{folderMap[entry.folder_id] ?? "landfill"}</span>
                     {photoCount > 0 && (
                       <span className={styles.gridCardPhotos}>{photoCount} photo{photoCount !== 1 ? "s" : ""}</span>
                     )}
