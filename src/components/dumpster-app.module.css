@@ -268,7 +268,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 90px 18px 10px;
+  padding: calc(90px + env(safe-area-inset-top, 0px)) 18px 10px;
 }
 
 .sectionInner,
@@ -813,6 +813,22 @@
   font-size: clamp(1.05rem, 2.1vw, 1.4rem);
 }
 
+.emptyState {
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+  outline: none;
+}
+
+.emptyState:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(22, 12, 25, 0.4);
+  color: #fff;
+}
+
+.emptyState:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+}
+
 .setupState h1 {
   font-family: var(--font-priestacy), "Trebuchet MS", "Avenir Next", "Segoe UI", sans-serif;
   margin-bottom: 10px;
@@ -1170,7 +1186,7 @@
   }
 
   .snapSection {
-    padding-top: 82px;
+    padding-top: calc(82px + env(safe-area-inset-top, 0px));
     min-height: clamp(460px, 78vh, 720px);
   }
 
@@ -1302,7 +1318,7 @@
   /* --- 5. Layout: cards, sections, stacks --- */
   .snapSection {
     min-height: clamp(400px, 72vh, 620px);
-    padding: 72px 10px 10px;
+    padding: calc(72px + env(safe-area-inset-top, 0px)) 10px 10px;
   }
 
   .sectionInner {

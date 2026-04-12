@@ -1995,7 +1995,18 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
         {!isLoadingEntries && entries.length === 0 ? (
           <section className={styles.snapSection} data-section-id="empty">
-            <div className={styles.emptyState}>your timeline is empty. first dump starts it.</div>
+            <button
+              type="button"
+              className={styles.emptyState}
+              onClick={() => {
+                scrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                setTimeout(() => {
+                  document.getElementById("dumpster-composer")?.focus();
+                }, 400);
+              }}
+            >
+              your timeline is empty. first dump starts it.
+            </button>
           </section>
         ) : null}
 
