@@ -2427,8 +2427,11 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       ) : null}
 
       {isAuthModalOpen ? (
-        <div className={styles.modalBackdrop} data-modal-root="true">
+        <div className={styles.modalBackdrop} data-modal-root="true" onClick={(e) => { if (e.target === e.currentTarget) closeAuthModal(); }}>
           <div className={styles.modalCard}>
+            <button type="button" className={styles.authClose} onClick={closeAuthModal} aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            </button>
             <h2>sign up to save this dump</h2>
             <p>
               your text is still here. create an account and we&apos;ll save it right away.
@@ -2470,29 +2473,25 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                 type="button"
                 className={clsx(styles.submitButton, styles.authPrimary)}
                 onClick={() => {
-                  void handleEmailPasswordSignIn();
-                }}
-                disabled={isAuthBusy}
-              >
-                sign in
-              </button>
-              <button
-                type="button"
-                className={styles.ghostButton}
-                onClick={() => {
                   void handleEmailPasswordSignUp();
                 }}
                 disabled={isAuthBusy}
               >
                 create account
               </button>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => {
+                  void handleEmailPasswordSignIn();
+                }}
+                disabled={isAuthBusy}
+              >
+                sign in
+              </button>
             </div>
 
             {authNotice ? <p className={styles.notice}>{authNotice}</p> : null}
-
-            <button type="button" className={styles.modalClose} onClick={closeAuthModal}>
-              not now
-            </button>
           </div>
         </div>
       ) : null}
