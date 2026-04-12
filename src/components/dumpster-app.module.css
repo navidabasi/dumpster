@@ -248,20 +248,18 @@
 
 .sectionInner,
 .timelineWrap {
-  transition: opacity 320ms ease, filter 320ms ease;
+  transition: opacity 320ms ease;
 }
 
 .spotlightActive .sectionInner,
 .spotlightActive .timelineWrap {
   opacity: 1;
-  filter: none;
 }
 
 .spotlightDim .sectionInner,
 .spotlightDim .timelineWrap {
-  opacity: 0.28;
-  filter: saturate(0.2) brightness(0.32);
-  transition: opacity 400ms ease, filter 400ms ease;
+  opacity: 0.22;
+  transition: opacity 400ms ease;
 }
 
 .spotlightActive .titleBlock,
@@ -275,11 +273,16 @@
   filter: none;
 }
 
+.spotlightDim .card,
+.spotlightDim [data-photo-stack-root="true"] {
+  filter: blur(5px);
+  transition: filter 400ms ease;
+}
+
 .spotlightActive .card,
 .spotlightActive [data-photo-stack-root="true"] {
-  opacity: 1;
   filter: none;
-  transition: opacity 300ms ease, filter 300ms ease;
+  transition: filter 300ms ease;
 }
 
 .spotlightActive .card {
@@ -357,10 +360,10 @@
 }
 
 .railTop {
-  bottom: calc(100% - 1px);
+  bottom: 100%;
   height: var(--rail-gap);
   background: linear-gradient(to top,
-      rgba(255, 255, 255, 0.45) 0%,
+      rgba(255, 255, 255, 0.5) 0%,
       rgba(255, 255, 255, 0.1) 50%,
       rgba(255, 255, 255, 0) 100%);
 }
@@ -373,14 +376,13 @@
   top: 0;
   bottom: 0;
   background: rgba(255, 255, 255, 0.5);
-  border-radius: 999px;
 }
 
 .railBottom {
-  top: calc(100% - 1px);
+  top: 100%;
   height: var(--rail-gap);
   background: linear-gradient(to bottom,
-      rgba(255, 255, 255, 0.45) 0%,
+      rgba(255, 255, 255, 0.5) 0%,
       rgba(255, 255, 255, 0.1) 50%,
       rgba(255, 255, 255, 0) 100%);
 }
