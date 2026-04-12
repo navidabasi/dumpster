@@ -38,6 +38,7 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
 
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const touchStartX = useRef<number>(0);
 
   const setCardRef = useCallback((id: string) => (node: HTMLDivElement | null) => {
     if (node) cardRefs.current.set(id, node);
@@ -132,7 +133,17 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
   const allSelected = monthEntries.length > 0 && selectedIds.size === monthEntries.length;
 
   return (
-    <div ref={overlayRef} className={styles.overlay}>
+    <div
+      ref={overlayRef}
+      className={styles.overlay}
+      onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => {
+        const delta = touchStartX.current - e.changedTouches[0].clientX;
+        if (Math.abs(delta) < 50) return;
+        if (delta > 0 && hasNext) goToNextMonth();
+        if (delta < 0 && hasPrev) goToPrevMonth();
+      }}
+    >
       <div className={styles.wrapper}>
 
         {/* Top row: back + select controls */}

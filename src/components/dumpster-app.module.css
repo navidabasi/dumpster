@@ -532,6 +532,12 @@
   flex-wrap: wrap;
 }
 
+.controlsRight {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
 .hiddenInput {
   display: none;
 }
@@ -569,7 +575,7 @@
 
 .pinPanel {
   position: absolute;
-  left: 0;
+  right: 0;
   top: calc(100% + 8px);
   min-width: 170px;
   border-radius: 10px;
