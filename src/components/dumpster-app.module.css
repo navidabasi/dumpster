@@ -124,7 +124,7 @@
 .topLogo {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: calc(50% + env(safe-area-inset-top, 0px) / 2);
   transform: translate(-50%, -50%);
   font-family: var(--font-priestacy), "Trebuchet MS", "Avenir Next", "Segoe UI", sans-serif;
   font-size: clamp(1.45rem, 2.6vw, 1.72rem);
