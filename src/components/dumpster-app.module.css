@@ -568,7 +568,7 @@
 
 .pinPanel {
   position: absolute;
-  right: 0;
+  left: 0;
   top: calc(100% + 8px);
   min-width: 170px;
   border-radius: 10px;

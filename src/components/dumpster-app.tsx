@@ -1906,25 +1906,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                       onChange={handleAttachPhotos}
                       disabled={!isAuthenticated}
                     />
-                    <span className={styles.photoMeta}>
-                      {draftPhotos.length > 0
-                        ? `${draftPhotos.length} photo${draftPhotos.length > 1 ? "s" : ""} attached`
-                        : isAuthenticated
-                          ? `attach up to ${MAX_PHOTOS} photos`
-                          : "photos need an account"}
-                    </span>
-                  </div>
-                  <div className={styles.controlsRight}>
-                    <button
-                      type="button"
-                      className={styles.submitButton}
-                      onClick={() => {
-                        void handleTrySubmit();
-                      }}
-                      disabled={isSavingEntry || !canSubmit || !isAuthReady}
-                    >
-                      {isSavingEntry ? "dumping..." : "dump it."}
-                    </button>
                     <div ref={composerToolsRef} className={styles.pinMenu}>
                       <button
                         type="button"
@@ -1965,7 +1946,24 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                         </div>
                       ) : null}
                     </div>
+                    <span className={styles.photoMeta}>
+                      {draftPhotos.length > 0
+                        ? `${draftPhotos.length} photo${draftPhotos.length > 1 ? "s" : ""} attached`
+                        : isAuthenticated
+                          ? `attach up to ${MAX_PHOTOS} photos`
+                          : "photos need an account"}
+                    </span>
                   </div>
+                  <button
+                    type="button"
+                    className={styles.submitButton}
+                    onClick={() => {
+                      void handleTrySubmit();
+                    }}
+                    disabled={isSavingEntry || !canSubmit || !isAuthReady}
+                  >
+                    {isSavingEntry ? "dumping..." : "dump it."}
+                  </button>
                 </div>
               </article>
 
