@@ -511,6 +511,8 @@
 }
 
 .cardFooter {
+  position: relative;
+  z-index: 4;
   margin-top: 14px;
   display: flex;
   align-items: center;
