@@ -2,11 +2,16 @@
 /* eslint-disable @next/next/no-img-element */
 
 import type { CSSProperties, ChangeEvent, KeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import clsx from "clsx";
 import { getNextLandfieldName } from "@/lib/folder-name";
-import { getSupabaseBrowserClient, hasSupabaseEnv } from "@/lib/supabase";
+import {
+  getSupabaseBrowserClient,
+  hasSupabasePublicEnv,
+  resolveSupabasePublicEnv,
+  setBrowserSupabasePublicConfig,
+} from "@/lib/supabase";
 import type {
   DraftPhoto,
   EntryPhotoWithUrl,
@@ -86,8 +91,17 @@ function getAvatarExtension(mimeType: string): string {
   }
 }
 
-export function DumpsterApp() {
-  const [isMissingSupabaseEnv, setIsMissingSupabaseEnv] = useState(!hasSupabaseEnv());
+type DumpsterAppProps = {
+  /** Passed from the server page so env is available even when the client bundle lacks NEXT_PUBLIC_* at build time. */
+  supabaseUrl?: string | null;
+  supabaseAnonKey?: string | null;
+};
+
+export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps = {}) {
+  const supabaseEnvProps = { url: supabaseUrl, key: supabaseAnonKey };
+  const [isMissingSupabaseEnv, setIsMissingSupabaseEnv] = useState(
+    () => !hasSupabasePublicEnv(supabaseEnvProps),
+  );
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
 
@@ -917,8 +931,13 @@ export function DumpsterApp() {
     window.localStorage.removeItem(DRAFT_STORAGE_KEY);
   }, [draftBody]);
 
+  useLayoutEffect(() => {
+    const resolved = resolveSupabasePublicEnv(supabaseEnvProps);
+    setBrowserSupabasePublicConfig(resolved);
+  }, [supabaseUrl, supabaseAnonKey]);
+
   useEffect(() => {
-    if (!hasSupabaseEnv()) {
+    if (!hasSupabasePublicEnv(supabaseEnvProps)) {
       setIsMissingSupabaseEnv(true);
       setIsAuthReady(true);
       return;
@@ -968,7 +987,7 @@ export function DumpsterApp() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [supabaseUrl, supabaseAnonKey]);
 
   useEffect(() => {
     const userId = session?.user.id;
