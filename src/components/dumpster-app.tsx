@@ -652,6 +652,23 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       clearDraftState();
       clearPendingSubmit();
       await loadEntries(userId);
+
+      // Pre-seed the new entry's visibility so it renders as spotlightActive
+      // immediately instead of starting blurred with spotlightDim
+      sectionVisibilityRef.current[entryId] = 1;
+      setSectionVisibility({ ...sectionVisibilityRef.current });
+
+      // Scroll to the new card after React has rendered it
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const scroller = scrollerRef.current;
+          if (!scroller) return;
+          const section = scroller.querySelector<HTMLElement>(`[data-section-id="${entryId}"]`);
+          if (section) {
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+      });
     } catch (error) {
       setTimelineNotice(toErrorMessage(error));
     } finally {

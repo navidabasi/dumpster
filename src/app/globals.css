@@ -21,6 +21,8 @@ html,
 body {
   width: 100%;
   min-height: 100%;
+  /* fill the safe-area insets with the app background on iOS PWA */
+  background: #221f2b;
 }
 
 body {

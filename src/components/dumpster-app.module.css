@@ -60,7 +60,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 18px;
+  /* push content below the iOS status bar / notch */
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 10px;
   /* glass base */
   background: rgba(8, 4, 14, 0.52);
   backdrop-filter: blur(18px) saturate(0.8);
@@ -1142,7 +1143,7 @@
 
 @media (max-width: 760px) {
   .topBar {
-    padding: 8px 12px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
   }
 
   .accountState {
@@ -1226,7 +1227,7 @@
   /* --- 1. Top bar --- */
   .topBar {
     opacity: 1;
-    padding: 8px 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px;
   }
 
   .topBar:hover {
@@ -1282,7 +1283,11 @@
     margin: 0 4px;
   }
 
-  /* --- 3. Hover-dependent controls always visible --- */
+  /* --- 3. Hover-dependent controls always visible, delete on right --- */
+  .timelineActions {
+    justify-content: flex-end;
+  }
+
   .spotlightActive .timelineActions .dangerButton {
     opacity: 0.6;
     transform: translateY(0);
