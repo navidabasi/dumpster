@@ -396,7 +396,6 @@
 
 .card {
   position: relative;
-  overflow: hidden;
   isolation: isolate;
   width: var(--rail-card-width);
   border-radius: 20px;
@@ -533,28 +532,13 @@
   display: grid;
   place-items: center;
   cursor: pointer;
+  outline: none;
 }
 
-.pinGlyph {
-  width: 12px;
-  height: 12px;
-  border: 2px solid #3d3238;
-  border-radius: 3px 3px 50% 50%;
-  transform: rotate(45deg);
-  position: relative;
+.pinButton:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
 }
 
-.pinGlyph::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -10px;
-  width: 2px;
-  height: 10px;
-  background: #3d3238;
-  transform: translateX(-50%);
-  border-radius: 999px;
-}
 
 .pinPanel {
   position: absolute;
@@ -689,6 +673,10 @@
   padding: 6px 10px;
 }
 
+.folderBadgeMobile {
+  display: none;
+}
+
 .timelineActions .dangerButton {
   opacity: 0;
   transform: translateY(5px);
@@ -733,11 +721,19 @@
 
 .dateInput {
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
   color: var(--ink);
   padding: 7px 10px;
   font-size: 0.86rem;
+  color-scheme: dark;
+}
+
+.dateInput:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .loadMoreSection {
@@ -1194,5 +1190,237 @@
 
   .lineDate {
     font-size: 0.67rem;
+  }
+}
+
+/* ===== Phone-only (max 480px) ===== */
+
+@media (max-width: 480px) {
+  /* --- 1. Top bar always visible --- */
+  .topBar {
+    opacity: 0.85;
+    padding: 8px 10px;
+  }
+
+  .topBar:hover {
+    opacity: 0.85;
+  }
+
+  /* --- 2. Touch targets --- */
+  .menuButton {
+    width: 44px;
+    height: 44px;
+    gap: 5px;
+  }
+
+  .menuLine {
+    width: 20px;
+  }
+
+  .menuItem {
+    padding: 13px 14px;
+    font-size: 1rem;
+  }
+
+  .pinPanelItem {
+    padding: 12px 12px;
+    font-size: 0.95rem;
+  }
+
+  .submitButton {
+    padding: 12px 20px;
+  }
+
+  .ghostButton,
+  .dangerButton,
+  .modalClose {
+    padding: 12px 16px;
+  }
+
+  .photoNav {
+    width: 44px;
+    height: 54px;
+    margin: 0 4px;
+  }
+
+  /* --- 3. Hover-dependent controls always visible --- */
+  .spotlightActive .timelineActions .dangerButton {
+    opacity: 0.6;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  /* --- 4. Hide resize divider --- */
+  .resizeDivider {
+    display: none;
+  }
+
+  /* --- 5. Layout: cards, sections, stacks --- */
+  .snapSection {
+    min-height: clamp(400px, 72vh, 620px);
+    padding: 72px 10px 10px;
+  }
+
+  .sectionInner {
+    width: 96vw;
+    gap: 14px;
+  }
+
+  .composerWrap,
+  .timelineWrap {
+    --stack-reserve: 12px;
+    --rail-x: calc(50% - (var(--rail-card-width) / 2) - 12px);
+    width: 96vw;
+    flex-direction: column;
+  }
+
+  .card {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .timelineCard {
+    min-height: auto;
+  }
+
+  .entryBody {
+    min-height: 100px;
+    padding: 8px 2px;
+  }
+
+  .editTextarea {
+    min-height: 120px;
+  }
+
+  .titleBlock {
+    width: 96vw;
+    gap: 6px;
+  }
+
+  .titleBlock h1 {
+    font-size: clamp(2rem, 8vw, 2.8rem);
+  }
+
+  .titleBlock p {
+    font-size: clamp(0.88rem, 3.6vw, 1.1rem);
+  }
+
+  .metaBar {
+    width: 96vw;
+    font-size: 0.72rem;
+    gap: 6px;
+  }
+
+  .lineDate {
+    position: static;
+    transform: none;
+    margin-bottom: 6px;
+    font-size: 0.7rem;
+    align-self: flex-start;
+    padding-left: 4px;
+  }
+
+  .folderBadge {
+    display: none;
+  }
+
+  .folderBadgeMobile {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 245, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    padding: 4px 10px;
+    margin-top: 6px;
+  }
+
+  .timelineRail {
+    display: none;
+  }
+
+  .composerRail {
+    display: none;
+  }
+
+  /* --- 6. Photo stack: tuck behind card edge --- */
+  .composerStack,
+  .timelineStack {
+    position: relative;
+    top: auto;
+    right: auto;
+    transform: none;
+    align-self: flex-end;
+    margin-top: -32px;
+    margin-right: 8px;
+  }
+
+  /* --- 7. Modals --- */
+  .modalBackdrop {
+    padding: 10px;
+  }
+
+  .modalCard,
+  .confirmCard {
+    width: 96vw;
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .profileCard {
+    width: 96vw;
+  }
+
+  .photoModal {
+    width: 98vw;
+    padding: 10px;
+    border-radius: 14px;
+    grid-template-rows: auto minmax(180px, 1fr) auto auto;
+  }
+
+  .photoModalPreview {
+    grid-template-columns: 38px 1fr 38px;
+  }
+
+  .emailRow {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .emailInput {
+    padding: 12px 14px;
+    font-size: 1rem;
+  }
+
+  /* --- 8. Touch behavior --- */
+  .snapScroller {
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .snapScroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .submitButton,
+  .ghostButton,
+  .dangerButton,
+  .modalClose,
+  .menuButton,
+  .pinButton,
+  .photoNav,
+  .menuItem,
+  .pinPanelItem,
+  .photoThumb {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .endSpacer {
+    min-height: 28vh;
   }
 }

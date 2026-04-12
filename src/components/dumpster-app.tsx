@@ -60,7 +60,7 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
-function toLocalDateTimeInputValue(value: string): string {
+function toLocalDateInputValue(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.valueOf())) {
     return "";
@@ -69,10 +69,8 @@ function toLocalDateTimeInputValue(value: string): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
 
-  return `${year}-${month}-${day}T${hour}:${minute}`;
+  return `${year}-${month}-${day}`;
 }
 
 function getStorageFileName(storagePath: string): string {
@@ -168,7 +166,10 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   const wheelAccumulatorRef = useRef(0);
   const wheelLockUntilRef = useRef(0);
   const spotlightFrameRef = useRef<number | null>(null);
+  const spotlightAnimFrameRef = useRef<number | null>(null);
   const requestSpotlightUpdateRef = useRef<() => void>(() => { });
+  const spotTargetRef = useRef({ x: 0, y: 0, rx: 0, ry: 0 });
+  const spotCurrentRef = useRef({ x: 0, y: 0, rx: 0, ry: 0, initialized: false });
 
   const canSubmit = draftBody.trim().length > 0 || draftPhotos.length > 0;
   const isAuthenticated = Boolean(session);
@@ -840,6 +841,14 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           });
 
         if (uploadError) {
+          const isBucketMissing =
+            uploadError.message?.toLowerCase().includes("bucket") ||
+            (uploadError as { statusCode?: number }).statusCode === 404;
+          if (isBucketMissing) {
+            throw new Error(
+              `Storage bucket "${PROFILE_BUCKET}" does not exist. Create it in the Supabase dashboard under Storage.`,
+            );
+          }
           throw uploadError;
         }
 
@@ -1032,41 +1041,49 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   useEffect(() => {
     if (!isMenuOpen) return;
 
-    const handleOutsideClick = (event: globalThis.MouseEvent) => {
+    const handleOutsideClick = (event: globalThis.MouseEvent | TouchEvent) => {
       if (!menuRef.current) return;
 
-      if (!menuRef.current.contains(event.target as Node)) {
+      const target = (event instanceof TouchEvent ? event.touches[0]?.target : event.target) as Node | null;
+      if (target && !menuRef.current.contains(target)) {
         setIsMenuOpen(false);
       }
     };
 
     window.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("touchstart", handleOutsideClick, { passive: true });
     return () => {
       window.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("touchstart", handleOutsideClick);
     };
   }, [isMenuOpen]);
 
   useEffect(() => {
     if (!isComposerToolsOpen) return;
 
-    const handleOutsideClick = (event: globalThis.MouseEvent) => {
+    const handleOutsideClick = (event: globalThis.MouseEvent | TouchEvent) => {
       if (!composerToolsRef.current) return;
-      if (!composerToolsRef.current.contains(event.target as Node)) {
+      const target = (event instanceof TouchEvent ? event.touches[0]?.target : event.target) as Node | null;
+      if (target && !composerToolsRef.current.contains(target)) {
         setIsComposerToolsOpen(false);
       }
     };
 
     window.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("touchstart", handleOutsideClick, { passive: true });
     return () => {
       window.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("touchstart", handleOutsideClick);
     };
   }, [isComposerToolsOpen]);
 
   useEffect(() => {
     if (!editingEntryId) return;
 
-    const handleOutsideUnfocus = (event: globalThis.MouseEvent) => {
-      const target = event.target as HTMLElement | null;
+    const handleOutsideUnfocus = (event: globalThis.MouseEvent | TouchEvent) => {
+      const target = (
+        event instanceof TouchEvent ? event.touches[0]?.target : event.target
+      ) as HTMLElement | null;
       if (!target) return;
 
       if (target.closest("[data-timeline-card='true']")) return;
@@ -1080,8 +1097,10 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     };
 
     window.addEventListener("mousedown", handleOutsideUnfocus);
+    window.addEventListener("touchstart", handleOutsideUnfocus, { passive: true });
     return () => {
       window.removeEventListener("mousedown", handleOutsideUnfocus);
+      window.removeEventListener("touchstart", handleOutsideUnfocus);
     };
   }, [editingEntryId]);
 
@@ -1193,14 +1212,14 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
       wheelAccumulatorRef.current += event.deltaY;
 
-      if (Math.abs(wheelAccumulatorRef.current) < 42) {
+      if (Math.abs(wheelAccumulatorRef.current) < 80) {
         return;
       }
 
       event.preventDefault();
       const direction = Math.sign(wheelAccumulatorRef.current) || 1;
       wheelAccumulatorRef.current = 0;
-      wheelLockUntilRef.current = now + 240;
+      wheelLockUntilRef.current = now + 500;
 
       scroller.scrollBy({
         top: direction * Math.min(scroller.clientHeight * 0.62, 520),
@@ -1222,6 +1241,54 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     const clamp = (value: number, minimum: number, maximum: number) =>
       Math.max(minimum, Math.min(maximum, value));
 
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+    const LERP_SPEED = 0.1;
+    const SETTLE_THRESHOLD = 0.5;
+
+    const applySpotToDOM = (x: number, y: number, rx: number, ry: number) => {
+      shell.style.setProperty("--spot-x", `${Math.round(x)}px`);
+      shell.style.setProperty("--spot-y", `${Math.round(y)}px`);
+      shell.style.setProperty("--spot-rx", `${Math.round(rx)}px`);
+      shell.style.setProperty("--spot-ry", `${Math.round(ry)}px`);
+
+      for (const node of Object.values(cardNodesRef.current)) {
+        if (!node) continue;
+        const rect = node.getBoundingClientRect();
+        node.style.setProperty("--spot-local-x", `${Math.round(x - rect.left)}px`);
+        node.style.setProperty("--spot-local-y", `${Math.round(y - rect.top)}px`);
+      }
+    };
+
+    const animateSpotlight = () => {
+      const cur = spotCurrentRef.current;
+      const tgt = spotTargetRef.current;
+
+      cur.x = lerp(cur.x, tgt.x, LERP_SPEED);
+      cur.y = lerp(cur.y, tgt.y, LERP_SPEED);
+      cur.rx = lerp(cur.rx, tgt.rx, LERP_SPEED);
+      cur.ry = lerp(cur.ry, tgt.ry, LERP_SPEED);
+
+      applySpotToDOM(cur.x, cur.y, cur.rx, cur.ry);
+
+      const settled =
+        Math.abs(cur.x - tgt.x) < SETTLE_THRESHOLD &&
+        Math.abs(cur.y - tgt.y) < SETTLE_THRESHOLD &&
+        Math.abs(cur.rx - tgt.rx) < SETTLE_THRESHOLD &&
+        Math.abs(cur.ry - tgt.ry) < SETTLE_THRESHOLD;
+
+      if (!settled) {
+        spotlightAnimFrameRef.current = window.requestAnimationFrame(animateSpotlight);
+      } else {
+        spotlightAnimFrameRef.current = null;
+      }
+    };
+
+    const startAnimationIfNeeded = () => {
+      if (spotlightAnimFrameRef.current === null) {
+        spotlightAnimFrameRef.current = window.requestAnimationFrame(animateSpotlight);
+      }
+    };
+
     const updateSpotlight = () => {
       const sectionIds = ["composer", ...visibleEntries.map((entry) => entry.id)];
       const cards = sectionIds
@@ -1235,7 +1302,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
       const viewH = window.innerHeight;
       const viewW = window.innerWidth;
-      const viewCenterY = viewH * 0.44;
+      const viewCenterY = viewH * 0.5;
 
       const measured = cards.map(({ id, node }) => {
         const rect = node.getBoundingClientRect();
@@ -1246,38 +1313,19 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
       const a = measured[0];
       if (!a) return;
-      const b = measured[1] ?? null;
 
-      const aCx = a.rect.left + a.rect.width / 2;
-      const aCy = a.rect.top + a.rect.height / 2;
+      const targetX = a.rect.left + a.rect.width / 2;
+      const targetY = a.rect.top + a.rect.height / 2;
+      const targetRx = clamp(a.rect.width * 0.56 + 200, 330, viewW * 0.44 + 50);
+      const targetRy = clamp(a.rect.height * 0.7 + 100, 260, viewH * 0.44 + 50);
 
-      let spotX = aCx;
-      let spotY = aCy;
+      spotTargetRef.current = { x: targetX, y: targetY, rx: targetRx, ry: targetRy };
 
-      if (b && b.dist < viewH * 0.9) {
-        const bCx = b.rect.left + b.rect.width / 2;
-        const bCy = b.rect.top + b.rect.height / 2;
-        const total = a.dist + b.dist;
-        const t = total > 0 ? a.dist / total : 0;
-        spotX = aCx + (bCx - aCx) * t;
-        spotY = aCy + (bCy - aCy) * t;
-      }
-
-      const spotRx = clamp(a.rect.width * 0.56 + 200, 330, viewW * 0.44 + 50);
-      const spotRy = clamp(Math.max(a.rect.height * 0.62, 450), 350, viewH * 0.44 + 50);
-
-      shell.style.setProperty("--spot-x", `${Math.round(spotX)}px`);
-      shell.style.setProperty("--spot-y", `${Math.round(spotY)}px`);
-      shell.style.setProperty("--spot-rx", `${Math.round(spotRx)}px`);
-      shell.style.setProperty("--spot-ry", `${Math.round(spotRy)}px`);
-
-      for (const node of Object.values(cardNodesRef.current)) {
-        if (!node) continue;
-        const rect = node.getBoundingClientRect();
-        const localX = spotX - rect.left;
-        const localY = spotY - rect.top;
-        node.style.setProperty("--spot-local-x", `${Math.round(localX)}px`);
-        node.style.setProperty("--spot-local-y", `${Math.round(localY)}px`);
+      if (!spotCurrentRef.current.initialized) {
+        spotCurrentRef.current = { x: targetX, y: targetY, rx: targetRx, ry: targetRy, initialized: true };
+        applySpotToDOM(targetX, targetY, targetRx, targetRy);
+      } else {
+        startAnimationIfNeeded();
       }
     };
 
@@ -1303,6 +1351,10 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       if (spotlightFrameRef.current !== null) {
         window.cancelAnimationFrame(spotlightFrameRef.current);
         spotlightFrameRef.current = null;
+      }
+      if (spotlightAnimFrameRef.current !== null) {
+        window.cancelAnimationFrame(spotlightAnimFrameRef.current);
+        spotlightAnimFrameRef.current = null;
       }
     };
   }, [visibleEntries]);
@@ -1541,13 +1593,14 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     }
 
     if (!editingDateTime) {
-      setTimelineNotice("Pick a date and time for this dump.");
+      setTimelineNotice("Pick a date for this dump.");
       return;
     }
 
-    const createdAt = new Date(editingDateTime);
+    const [yyyy, mm, dd] = editingDateTime.split("-").map(Number);
+    const createdAt = new Date(Date.UTC(yyyy, mm - 1, dd, 12, 0, 0));
     if (Number.isNaN(createdAt.valueOf())) {
-      setTimelineNotice("Invalid date/time.");
+      setTimelineNotice("Invalid date.");
       return;
     }
 
@@ -1684,12 +1737,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
               <button type="button" className={styles.menuItem} disabled>
                 Calendar (soon)
               </button>
-              <button type="button" className={styles.menuItem} disabled>
-                Monthly (soon)
-              </button>
-              <button type="button" className={styles.menuItem} disabled>
-                Yearly (soon)
-              </button>
               <div className={styles.menuDivider} />
               <button
                 type="button"
@@ -1698,9 +1745,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                 onClick={openProfileModal}
               >
                 Profile
-              </button>
-              <button type="button" className={styles.menuItem} disabled>
-                Customization (soon)
               </button>
               <div className={styles.menuDivider} />
               {isAuthenticated ? (
@@ -1788,7 +1832,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                         aria-expanded={isComposerToolsOpen}
                         aria-label="Open quick tools"
                       >
-                        <span className={styles.pinGlyph} aria-hidden="true" />
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" /></svg>
                       </button>
 
                       {isComposerToolsOpen ? (
@@ -1914,7 +1958,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                     if (!isEditing) {
                       setEditingEntryId(entry.id);
                       setEditingBody(entry.body);
-                      setEditingDateTime(toLocalDateTimeInputValue(entry.created_at));
+                      setEditingDateTime(toLocalDateInputValue(entry.created_at));
                       setEditingInputHeight(206);
                     }
                   }}
@@ -1923,11 +1967,11 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                     <>
                       <div className={styles.editMetaRow}>
                         <label htmlFor={`edit-date-${entry.id}`} className={styles.dateLabel}>
-                          date + time
+                          date
                         </label>
                         <input
                           id={`edit-date-${entry.id}`}
-                          type="datetime-local"
+                          type="date"
                           className={styles.dateInput}
                           value={editingDateTime}
                           onChange={(event) => setEditingDateTime(event.target.value)}
@@ -1985,6 +2029,8 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                     )}
                   </div>
                 </article>
+
+                <span className={styles.folderBadgeMobile}>{entryFolderName}</span>
 
                 {stackPhotos.length > 0 ? (
                   <PhotoStack

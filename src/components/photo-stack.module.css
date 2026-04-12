@@ -119,3 +119,45 @@
     right: 3px;
   }
 }
+
+@media (max-width: 480px) {
+  .stack {
+    position: relative;
+    top: auto;
+    right: auto;
+    transform: none;
+    width: min(140px, 36vw);
+    height: min(120px, 32vw);
+  }
+
+  .photoCard {
+    --x-offset: calc(var(--stack-index) * 10px);
+    --y-offset: calc(var(--stack-index) * 8px);
+    width: min(120px, 30vw);
+    border-width: 4px;
+    transform: perspective(800px) rotateY(12deg) rotate(var(--stack-rotation));
+  }
+
+  .photoCard:hover {
+    transform: perspective(800px) rotateY(8deg) rotate(var(--stack-rotation)) scale(1.01);
+  }
+
+  .active {
+    right: 4px;
+    top: 4px;
+    transform: perspective(800px) rotateY(0deg) rotate(-1deg) scale(1.04);
+  }
+
+  .remove {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+    opacity: 1;
+  }
+
+  .photoCard,
+  .remove {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
