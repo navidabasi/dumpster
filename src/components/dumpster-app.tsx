@@ -22,7 +22,9 @@ import type {
   ProfileWithAvatar,
 } from "@/lib/types";
 import { PhotoStack, type StackPhoto } from "./photo-stack";
+import { CalendarView } from "./calendar-view";
 import styles from "./dumpster-app.module.css";
+import startupSoundData from "@/lib/startup-sound";
 
 const PHOTO_BUCKET = "entry-photos";
 const PROFILE_BUCKET = "profile-photos";
@@ -36,10 +38,21 @@ const DRAFT_STORAGE_KEY = "dumpster:draft-body";
 const PENDING_STORAGE_KEY = "dumpster:pending-submit";
 const ENTRY_BATCH_SIZE = 4;
 
+// Preload the startup sound at module level so it's decoded and ready before the user clicks
+const startupAudio = typeof window !== "undefined"
+  ? (() => {
+      const a = new Audio(startupSoundData);
+      a.preload = "auto";
+      a.volume = 0.75;
+      return a;
+    })()
+  : null;
+
 type ConfirmDialogState =
   | { kind: "idle" }
   | { kind: "delete-draft-photo"; photoId: string }
   | { kind: "delete-entry"; entry: EntryWithPhotos }
+  | { kind: "delete-entries"; entries: EntryWithPhotos[] }
   | { kind: "delete-selected-photo"; entryId: string; photo: EntryPhotoWithUrl };
 
 function toErrorMessage(error: unknown): string {
@@ -125,6 +138,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const profileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [currentView, setCurrentView] = useState<"timeline" | "calendar">("timeline");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -153,7 +167,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   const [selectedPhotoEntryId, setSelectedPhotoEntryId] = useState<string | null>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [isPhotoZoomed, setIsPhotoZoomed] = useState(false);
-  const [showHeaderLogo, setShowHeaderLogo] = useState(false);
   const [isNearTop, setIsNearTop] = useState(true);
 
   const autoSubmitLockRef = useRef(false);
@@ -217,6 +230,8 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     return winner;
   }, [sectionVisibility, visibleEntries]);
   const isComposerFocus = activeSectionId === "composer" && isNearTop;
+  // Logo is hidden while the composer (first) card is active; shown when scrolled to any entry, or on calendar view
+  const showHeaderLogo = currentView === "calendar" || activeSectionId !== "composer";
 
   const profileDisplayName = profile?.display_name?.trim() ?? "";
   const accountLabel = isAuthenticated
@@ -242,6 +257,12 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           title: "Delete this dump?",
           description: "This will permanently delete the text and all attached photos.",
           confirmLabel: "Delete",
+        };
+      case "delete-entries":
+        return {
+          title: `Delete ${confirmDialog.entries.length} dump${confirmDialog.entries.length !== 1 ? "s" : ""}?`,
+          description: "These will be permanently deleted along with all attached photos.",
+          confirmLabel: "Delete all",
         };
       case "delete-selected-photo":
         return {
@@ -754,6 +775,12 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
         await deleteEntryNow(confirmDialog.entry);
       }
 
+      if (confirmDialog.kind === "delete-entries") {
+        for (const entry of confirmDialog.entries) {
+          await deleteEntryNow(entry);
+        }
+      }
+
       if (confirmDialog.kind === "delete-selected-photo") {
         await handleRemoveEntryPhoto(confirmDialog.entryId, confirmDialog.photo);
       }
@@ -898,6 +925,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   useEffect(() => {
     draftPhotosRef.current = draftPhotos;
   }, [draftPhotos]);
+
 
   useEffect(() => {
     return () => {
@@ -1219,12 +1247,30 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       event.preventDefault();
       const direction = Math.sign(wheelAccumulatorRef.current) || 1;
       wheelAccumulatorRef.current = 0;
-      wheelLockUntilRef.current = now + 500;
+      wheelLockUntilRef.current = now + 800;
 
-      scroller.scrollBy({
-        top: direction * Math.min(scroller.clientHeight * 0.62, 520),
-        behavior: "smooth",
+      const sections = Array.from(scroller.querySelectorAll<HTMLElement>("[data-section-id]"));
+      if (sections.length === 0) return;
+
+      const scrollerRect = scroller.getBoundingClientRect();
+      const viewMidY = scrollerRect.top + scroller.clientHeight / 2;
+
+      let closestIdx = 0;
+      let closestDist = Infinity;
+      sections.forEach((section, i) => {
+        const rect = section.getBoundingClientRect();
+        const dist = Math.abs(rect.top + rect.height / 2 - viewMidY);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestIdx = i;
+        }
       });
+
+      const targetIdx = Math.max(0, Math.min(sections.length - 1, closestIdx + direction));
+      const targetSection = sections[targetIdx];
+      if (targetSection) {
+        targetSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     };
 
     scroller.addEventListener("wheel", onWheel, { passive: false });
@@ -1369,7 +1415,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
     const onScroll = () => {
       const scrollTop = scroller.scrollTop;
-      setShowHeaderLogo(scrollTop > 22);
       setIsNearTop(scrollTop < 64);
       requestSpotlightUpdateRef.current();
     };
@@ -1716,7 +1761,14 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           </span>
           <span className={styles.accountIdentity}>{accountLabel}</span>
         </div>
-        <div className={clsx(styles.topLogo, showHeaderLogo && styles.topLogoVisible)}>dumpster.</div>
+        <button
+          type="button"
+          className={clsx(styles.topLogo, showHeaderLogo && styles.topLogoVisible)}
+          onClick={() => scrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Back to top"
+        >
+          dumpster.
+        </button>
         <div ref={menuRef} className={styles.menuRoot}>
           <button
             type="button"
@@ -1731,11 +1783,19 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           </button>
           {isMenuOpen ? (
             <div className={styles.menuPanel}>
-              <button type="button" className={clsx(styles.menuItem, styles.activeMenuItem)}>
+              <button
+                type="button"
+                className={clsx(styles.menuItem, currentView === "timeline" && styles.activeMenuItem)}
+                onClick={() => { setCurrentView("timeline"); setIsMenuOpen(false); }}
+              >
                 Timeline
               </button>
-              <button type="button" className={styles.menuItem} disabled>
-                Calendar (soon)
+              <button
+                type="button"
+                className={clsx(styles.menuItem, currentView === "calendar" && styles.activeMenuItem)}
+                onClick={() => { setCurrentView("calendar"); setIsMenuOpen(false); }}
+              >
+                Calendar
               </button>
               <div className={styles.menuDivider} />
               <button
@@ -1804,6 +1864,11 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                   value={draftBody}
                   onChange={(event) => setDraftBody(event.target.value)}
                   onKeyDown={handleComposerKeyDown}
+                  onClick={() => {
+                    if (!startupAudio) return;
+                    startupAudio.currentTime = 0;
+                    startupAudio.play().catch(() => {});
+                  }}
                   style={{ height: `${composerInputHeight}px` }}
                   rows={6}
                 />
@@ -2056,6 +2121,31 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
         {visibleEntries.length > 0 ? <section className={styles.endSpacer} /> : null}
       </main>
+
+      {currentView === "calendar" && (
+        <CalendarView
+          entries={entries}
+          folders={folders}
+          onClose={() => setCurrentView("timeline")}
+          onDeleteEntry={(entry: EntryWithPhotos) => setConfirmDialog({ kind: "delete-entry", entry })}
+          onDeleteEntries={(entriesToDelete: EntryWithPhotos[]) => setConfirmDialog({ kind: "delete-entries", entries: entriesToDelete })}
+          onSelectEntry={(entryId: string) => {
+            const entryIndex = entries.findIndex((e) => e.id === entryId);
+            if (entryIndex >= 0) {
+              setVisibleEntryCount(Math.max(visibleEntryCount, entryIndex + 1));
+            }
+            setCurrentView("timeline");
+            requestAnimationFrame(() => {
+              const scroller = scrollerRef.current;
+              if (!scroller) return;
+              const section = scroller.querySelector<HTMLElement>(`[data-section-id="${entryId}"]`);
+              if (section) {
+                section.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            });
+          }}
+        />
+      )}
 
       {selectedPhotoEntry && selectedPhoto ? (
         <div className={styles.photoOverlay} data-photo-overlay="true" onClick={closePhotoPanel}>
