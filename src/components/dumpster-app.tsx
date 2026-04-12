@@ -14,6 +14,7 @@ import {
 } from "@/lib/supabase";
 import type {
   DraftPhoto,
+  EntryPhotoRecord,
   EntryPhotoWithUrl,
   EntryRecord,
   EntryWithPhotos,
@@ -67,10 +68,13 @@ function sanitizeFileName(fileName: string): string {
   return fileName.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
 }
 
+const mediumDateFmt = typeof Intl !== "undefined"
+  ? new Intl.DateTimeFormat("en", { dateStyle: "medium" })
+  : null;
+
 function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-  }).format(new Date(value));
+  if (mediumDateFmt) return mediumDateFmt.format(new Date(value));
+  return new Date(value).toLocaleDateString("en");
 }
 
 function toLocalDateInputValue(value: string): string {
@@ -476,32 +480,41 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       }
 
       const entryRows = (data ?? []) as EntryRecord[];
-      const entriesWithSignedUrls: EntryWithPhotos[] = await Promise.all(
-        entryRows.map(async (entry) => {
-          const photos = [...(entry.entry_photos ?? [])].sort(
-            (a, b) => a.display_order - b.display_order,
-          );
 
-          const photosWithUrl: EntryPhotoWithUrl[] = await Promise.all(
-            photos.map(async (photo) => {
-              const { data: signedData, error: signedUrlError } = await supabase
-                .storage
-                .from(PHOTO_BUCKET)
-                .createSignedUrl(photo.storage_path, 60 * 60);
+      const allPhotos: { entryId: string; photo: EntryPhotoRecord }[] = [];
+      for (const entry of entryRows) {
+        for (const photo of entry.entry_photos ?? []) {
+          allPhotos.push({ entryId: entry.id, photo });
+        }
+      }
 
-              return {
-                ...photo,
-                signed_url: signedUrlError ? null : signedData.signedUrl,
-              };
-            }),
-          );
+      const signedUrlMap = new Map<string, string>();
+      if (allPhotos.length > 0) {
+        const paths = allPhotos.map((item) => item.photo.storage_path);
+        const { data: signedData, error: signedError } = await supabase
+          .storage
+          .from(PHOTO_BUCKET)
+          .createSignedUrls(paths, 60 * 60);
 
-          return {
-            ...entry,
-            entry_photos: photosWithUrl,
-          };
-        }),
-      );
+        if (!signedError && signedData) {
+          for (const item of signedData) {
+            if (item.signedUrl && !item.error) {
+              signedUrlMap.set(item.path ?? "", item.signedUrl);
+            }
+          }
+        }
+      }
+
+      const entriesWithSignedUrls: EntryWithPhotos[] = entryRows.map((entry) => {
+        const photos = [...(entry.entry_photos ?? [])].sort(
+          (a, b) => a.display_order - b.display_order,
+        );
+        const photosWithUrl: EntryPhotoWithUrl[] = photos.map((photo) => ({
+          ...photo,
+          signed_url: signedUrlMap.get(photo.storage_path) ?? null,
+        }));
+        return { ...entry, entry_photos: photosWithUrl };
+      });
 
       setEntries(entriesWithSignedUrls);
       setTimelineNotice(null);
@@ -1183,8 +1196,9 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     }
     setSectionVisibility({ ...sectionVisibilityRef.current });
 
-    const thresholds = Array.from({ length: 21 }, (_, index) => index / 20);
+    const thresholds = [0, 0.15, 0.35, 0.5, 0.75, 1];
 
+    let visibilityFlushTimer: ReturnType<typeof setTimeout> | null = null;
     const observer = new IntersectionObserver(
       (entriesFromObserver) => {
         for (const item of entriesFromObserver) {
@@ -1192,7 +1206,12 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           if (!sectionId) continue;
           sectionVisibilityRef.current[sectionId] = item.intersectionRatio;
         }
-        setSectionVisibility({ ...sectionVisibilityRef.current });
+        if (!visibilityFlushTimer) {
+          visibilityFlushTimer = setTimeout(() => {
+            visibilityFlushTimer = null;
+            setSectionVisibility({ ...sectionVisibilityRef.current });
+          }, 80);
+        }
         requestSpotlightUpdateRef.current();
       },
       {
@@ -1208,6 +1227,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
     return () => {
       observer.disconnect();
+      if (visibilityFlushTimer) clearTimeout(visibilityFlushTimer);
     };
   }, [visibleEntries.length]);
 
@@ -1242,6 +1262,9 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
+
+    const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    if (isTouchDevice) return;
 
     const onWheel = (event: WheelEvent) => {
       const now = Date.now();
@@ -1774,7 +1797,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
             className={clsx(styles.accountAvatar, !profileAvatarUrl && styles.accountAvatarFallback)}
             aria-hidden="true"
           >
-            {profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : null}
+            {profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" loading="lazy" decoding="async" /> : null}
           </span>
           <span className={styles.accountIdentity}>{accountLabel}</span>
         </div>
@@ -2275,6 +2298,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
               alt="Selected dump photo"
               className={styles.photoImage}
               draggable={false}
+              decoding="async"
             />
           </div>
 
@@ -2339,7 +2363,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
                 className={clsx(styles.profileAvatarPreview, !profileModalAvatarUrl && styles.accountAvatarFallback)}
                 aria-hidden="true"
               >
-                {profileModalAvatarUrl ? <img src={profileModalAvatarUrl} alt="Profile preview" /> : null}
+                {profileModalAvatarUrl ? <img src={profileModalAvatarUrl} alt="Profile preview" loading="lazy" decoding="async" /> : null}
               </span>
               <div className={styles.profileAvatarActions}>
                 <input

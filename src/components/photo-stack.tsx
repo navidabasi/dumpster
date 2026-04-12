@@ -68,7 +68,7 @@ export function PhotoStack({
             }}
             aria-label={isActive ? "Selected photo" : "Select photo"}
           >
-            <img src={photo.src} alt={photo.alt} className={styles.image} />
+            <img src={photo.src} alt={photo.alt} className={styles.image} loading="lazy" decoding="async" />
             {onRemovePhoto ? (
               <span
                 className={styles.remove}

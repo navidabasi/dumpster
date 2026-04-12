@@ -14,8 +14,13 @@ const MONTH_SHORT = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+const shortDateFmt = typeof Intl !== "undefined"
+  ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric" })
+  : null;
+
 function formatCardDate(value: string): string {
-  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(value));
+  if (shortDateFmt) return shortDateFmt.format(new Date(value));
+  return new Date(value).toLocaleDateString("en");
 }
 
 type CalendarViewProps = {
