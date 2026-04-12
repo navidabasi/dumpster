@@ -2178,95 +2178,148 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       )}
 
       {selectedPhotoEntry && selectedPhoto ? (
-        <div className={styles.photoOverlay} data-photo-overlay="true" onClick={closePhotoPanel}>
-          <section className={styles.photoModal} onClick={(event) => event.stopPropagation()}>
-            <div className={styles.photoModalHeader}>
-              <strong>{formatDate(selectedPhotoEntry.created_at)}</strong>
-              <button type="button" className={styles.modalClose} onClick={closePhotoPanel}>
-                close
-              </button>
-            </div>
+        <div
+          className={styles.photoOverlay}
+          data-photo-overlay="true"
+          onClick={closePhotoPanel}
+          onWheel={(e) => {
+            e.stopPropagation();
+            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
+            if (!container) return;
+            const scale = parseFloat(container.dataset.scale ?? "1");
+            const next = Math.min(Math.max(scale + (e.deltaY < 0 ? 0.15 : -0.15), 0.5), 6);
+            container.dataset.scale = String(next);
+            const img = container.querySelector<HTMLImageElement>('img');
+            if (img) img.style.transform = `scale(${next})`;
+          }}
+          onTouchStart={(e) => {
+            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
+            if (!container) return;
+            if (e.touches.length === 2) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              container.dataset.pinchStart = String(Math.hypot(dx, dy));
+              container.dataset.scaleStart = container.dataset.scale ?? "1";
+            } else if (e.touches.length === 1) {
+              container.dataset.swipeX = String(e.touches[0].clientX);
+              container.dataset.swipeY = String(e.touches[0].clientY);
+            }
+          }}
+          onTouchMove={(e) => {
+            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
+            if (!container) return;
+            if (e.touches.length === 2) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              const dist = Math.hypot(dx, dy);
+              const startDist = parseFloat(container.dataset.pinchStart ?? "1");
+              const startScale = parseFloat(container.dataset.scaleStart ?? "1");
+              const next = Math.min(Math.max(startScale * (dist / startDist), 0.5), 6);
+              container.dataset.scale = String(next);
+              const img = container.querySelector<HTMLImageElement>('img');
+              if (img) img.style.transform = `scale(${next})`;
+            }
+          }}
+          onTouchEnd={(e) => {
+            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
+            if (!container) return;
+            const scale = parseFloat(container.dataset.scale ?? "1");
+            if (scale > 1.05) return;
+            const startX = parseFloat(container.dataset.swipeX ?? "0");
+            const startY = parseFloat(container.dataset.swipeY ?? "0");
+            if (!startX) return;
+            const endX = e.changedTouches[0]?.clientX ?? startX;
+            const endY = e.changedTouches[0]?.clientY ?? startY;
+            const deltaX = startX - endX;
+            const deltaY = Math.abs(startY - endY);
+            container.dataset.swipeX = "";
+            if (deltaY > Math.abs(deltaX)) return;
+            if (Math.abs(deltaX) < 50) return;
+            if (deltaX > 0) showNextPhoto();
+            else showPrevPhoto();
+          }}
+        >
+          {/* Close button */}
+          <button
+            type="button"
+            className={styles.photoClose}
+            onClick={(e) => { e.stopPropagation(); closePhotoPanel(); }}
+            aria-label="Close"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
 
-            <div className={clsx(styles.photoModalPreview, isPhotoZoomed && styles.photoModalPreviewZoomed)}>
-              <button
-                type="button"
-                className={styles.photoNav}
-                onClick={showPrevPhoto}
-                disabled={selectedPhotoIndex <= 0}
-              >
-                {"<"}
-              </button>
-              <button
-                type="button"
-                className={styles.photoModalImageButton}
-                onClick={() => setIsPhotoZoomed((value) => !value)}
-                title={isPhotoZoomed ? "Zoom out" : "Zoom in"}
-              >
-                <img
-                  key={selectedPhoto.id}
-                  src={selectedPhoto.signed_url ?? ""}
-                  alt="Selected dump photo"
-                  className={styles.photoModalImage}
-                />
-              </button>
-              <button
-                type="button"
-                className={styles.photoNav}
-                onClick={showNextPhoto}
-                disabled={selectedPhotoIndex >= selectedPhotoEntryPhotos.length - 1}
-              >
-                {">"}
-              </button>
-            </div>
+          {/* Photo counter */}
+          {selectedPhotoEntryPhotos.length > 1 && (
+            <span className={styles.photoCounter}>
+              {selectedPhotoIndex + 1} / {selectedPhotoEntryPhotos.length}
+            </span>
+          )}
 
-            <div className={styles.photoModalActions}>
-              <button
-                type="button"
-                className={styles.ghostButton}
-                onClick={() => setIsPhotoZoomed((value) => !value)}
-              >
-                {isPhotoZoomed ? "zoom out" : "zoom"}
-              </button>
-              <a
-                href={selectedPhoto.signed_url ?? "#"}
-                download={getStorageFileName(selectedPhoto.storage_path)}
-                className={styles.ghostButton}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                download
-              </a>
-              <button
-                type="button"
-                className={styles.dangerButton}
-                onClick={() => {
-                  setConfirmDialog({
-                    kind: "delete-selected-photo",
-                    entryId: selectedPhotoEntry.id,
-                    photo: selectedPhoto,
-                  });
-                }}
-              >
-                delete
-              </button>
-            </div>
+          {/* Left arrow */}
+          {selectedPhotoEntryPhotos.length > 1 && (
+            <button
+              type="button"
+              className={clsx(styles.photoNav, styles.photoNavLeft)}
+              onClick={(e) => { e.stopPropagation(); showPrevPhoto(); }}
+              disabled={selectedPhotoIndex <= 0}
+              aria-label="Previous photo"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+          )}
 
-            <div className={styles.photoModalThumbs}>
-              {selectedPhotoEntryPhotos.map((photo) => (
-                <button
-                  key={photo.id}
-                  type="button"
-                  className={clsx(styles.photoThumb, photo.id === selectedPhoto.id && styles.photoThumbActive)}
-                  onClick={() => {
-                    setSelectedPhotoId(photo.id);
-                    setIsPhotoZoomed(false);
-                  }}
-                >
-                  <img src={photo.signed_url ?? ""} alt="Photo thumbnail" />
-                </button>
-              ))}
-            </div>
-          </section>
+          {/* Photo itself */}
+          <div data-photo-zoom data-scale="1" className={styles.photoZoomWrap} onClick={(e) => e.stopPropagation()}>
+            <img
+              key={selectedPhoto.id}
+              src={selectedPhoto.signed_url ?? ""}
+              alt="Selected dump photo"
+              className={styles.photoImage}
+              draggable={false}
+            />
+          </div>
+
+          {/* Right arrow */}
+          {selectedPhotoEntryPhotos.length > 1 && (
+            <button
+              type="button"
+              className={clsx(styles.photoNav, styles.photoNavRight)}
+              onClick={(e) => { e.stopPropagation(); showNextPhoto(); }}
+              disabled={selectedPhotoIndex >= selectedPhotoEntryPhotos.length - 1}
+              aria-label="Next photo"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          )}
+
+          {/* Bottom-right minimal actions: download + delete */}
+          <div className={styles.photoActions} onClick={(e) => e.stopPropagation()}>
+            <a
+              href={selectedPhoto.signed_url ?? "#"}
+              download={getStorageFileName(selectedPhoto.storage_path)}
+              className={styles.photoActionButton}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Download"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+            </a>
+            <button
+              type="button"
+              className={clsx(styles.photoActionButton, styles.photoActionDanger)}
+              onClick={() => {
+                setConfirmDialog({
+                  kind: "delete-selected-photo",
+                  entryId: selectedPhotoEntry.id,
+                  photo: selectedPhoto,
+                });
+              }}
+              title="Delete"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" /></svg>
+            </button>
+          </div>
         </div>
       ) : null}
 
