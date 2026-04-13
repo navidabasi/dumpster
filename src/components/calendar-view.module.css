@@ -118,6 +118,9 @@
   position: fixed;
   inset: 0;
   z-index: 10;
+  background: rgba(4, 2, 8, 0.52);
+  backdrop-filter: blur(100px) saturate(0.82);
+  -webkit-backdrop-filter: blur(100px) saturate(0.82);
 }
 
 .picker {
@@ -126,15 +129,17 @@
   left: 50%;
   transform: translateX(-50%);
   min-width: 280px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
   background:
-    linear-gradient(148deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08)),
-    rgba(28, 24, 32, 0.88);
-  backdrop-filter: blur(20px) saturate(0.9);
-  -webkit-backdrop-filter: blur(20px) saturate(0.9);
+    linear-gradient(148deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1)),
+    rgba(22, 18, 28, 0.82);
+  backdrop-filter: blur(28px) saturate(0.92);
+  -webkit-backdrop-filter: blur(28px) saturate(0.92);
   padding: 16px;
-  box-shadow: 0 20px 40px rgba(10, 5, 18, 0.5);
+  box-shadow:
+    0 24px 48px rgba(10, 5, 18, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
   z-index: 12;
 }
 
@@ -228,24 +233,24 @@
 
   position: relative;
   isolation: isolate;
-  border-radius: 16px;
-  border: 1px solid var(--panel-border);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
   background:
-    linear-gradient(148deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
-    rgba(12, 9, 16, 0.88);
-  backdrop-filter: blur(10px) saturate(0.5);
-  -webkit-backdrop-filter: blur(10px) saturate(0.5);
-  padding: 28px;
-  min-height: 180px;
+    linear-gradient(155deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)),
+    rgba(28, 24, 32, 0.78);
+  backdrop-filter: blur(22px) saturate(0.88);
+  -webkit-backdrop-filter: blur(22px) saturate(0.88);
+  padding: 22px 24px 20px;
+  min-height: 168px;
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   box-shadow:
-    0 8px 24px rgba(13, 6, 20, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+    0 22px 44px rgba(13, 6, 20, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   user-select: none;
 }
 
@@ -277,18 +282,20 @@
 
 .gridCard:hover {
   transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.58);
   box-shadow:
-    0 14px 36px rgba(13, 6, 20, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+    0 28px 52px rgba(13, 6, 20, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
 }
 
 /* Selected state */
 .gridCardSelected {
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: rgba(244, 214, 139, 0.55);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.2),
-    0 8px 24px rgba(13, 6, 20, 0.3);
+    0 0 0 2px rgba(244, 214, 139, 0.22),
+    0 22px 44px rgba(13, 6, 20, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .gridCardSelected::after {
@@ -361,16 +368,17 @@
 }
 
 .gridCardDate {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: rgba(255, 255, 245, 0.45);
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 245, 0.55);
+  font-weight: 700;
 }
 
 .gridCardBody {
-  font-size: 0.92rem;
-  line-height: 1.6;
-  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: rgba(254, 254, 242, 0.96);
   display: -webkit-box;
   -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
@@ -387,18 +395,20 @@
 }
 
 .gridCardFolder {
-  font-size: 0.65rem;
-  letter-spacing: 0.04em;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(255, 255, 245, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 245, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
-  padding: 3px 8px;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.18);
 }
 
 .gridCardPhotos {
-  font-size: 0.65rem;
-  color: rgba(255, 255, 245, 0.35);
+  font-size: 0.62rem;
+  color: rgba(255, 255, 245, 0.55);
+  letter-spacing: 0.03em;
 }
 
 /* --- Top row: back + select controls --- */

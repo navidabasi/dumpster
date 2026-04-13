@@ -32,6 +32,21 @@ export type EntryWithPhotos = Omit<EntryRecord, "entry_photos"> & {
   entry_photos: EntryPhotoWithUrl[];
 };
 
+export type SearchResultItem = {
+  id: string;
+  folder_id: string;
+  body: string;
+  created_at: string;
+  match_source: "content" | "tag";
+};
+
+export type CalendarMonthData = {
+  entries: EntryWithPhotos[];
+  hasPrev: boolean;
+  hasNext: boolean;
+  yearOptions: number[];
+};
+
 export type ProfileRecord = {
   user_id: string;
   display_name: string | null;

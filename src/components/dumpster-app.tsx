@@ -13,10 +13,12 @@ import {
   setBrowserSupabasePublicConfig,
 } from "@/lib/supabase";
 import type {
+  CalendarMonthData,
   DraftPhoto,
   EntryPhotoRecord,
   EntryPhotoWithUrl,
   EntryRecord,
+  SearchResultItem,
   EntryWithPhotos,
   FolderRecord,
   ProfileRecord,
@@ -37,7 +39,12 @@ const MAX_AVATAR_SIZE_BYTES = MAX_AVATAR_SIZE_MB * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DRAFT_STORAGE_KEY = "dumpster:draft-body";
 const PENDING_STORAGE_KEY = "dumpster:pending-submit";
-const ENTRY_BATCH_SIZE = 4;
+const TIMELINE_PAGE_SIZE = 10;
+const SEARCH_RESULT_LIMIT = 20;
+const SEARCH_DEBOUNCE_MS = 300;
+const MIN_SEARCH_CHARS = 2;
+const ENTRY_QUERY_SELECT =
+  "id, folder_id, body, created_at, updated_at, entry_photos(id, entry_id, storage_path, mime_type, size_bytes, display_order, created_at)";
 
 // Preload the startup sound at module level so it's decoded and ready before the user clicks
 const startupAudio = typeof window !== "undefined"
@@ -106,6 +113,25 @@ function getAvatarExtension(mimeType: string): string {
   }
 }
 
+function mergeEntriesById(existing: EntryWithPhotos[], incoming: EntryWithPhotos[]): EntryWithPhotos[] {
+  if (incoming.length === 0) return existing;
+
+  const merged = [...existing];
+  const seen = new Set(existing.map((entry) => entry.id));
+  for (const entry of incoming) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    merged.push(entry);
+  }
+  return merged;
+}
+
+function getMonthBoundsUtc(year: number, month: number): { startIso: string; endIso: string } {
+  const start = new Date(Date.UTC(year, month, 1, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month + 1, 1, 0, 0, 0));
+  return { startIso: start.toISOString(), endIso: end.toISOString() };
+}
+
 type DumpsterAppProps = {
   /** Passed from the server page so env is available even when the client bundle lacks NEXT_PUBLIC_* at build time. */
   supabaseUrl?: string | null;
@@ -166,12 +192,21 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   const [editingInputHeight, setEditingInputHeight] = useState(206);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [busyEntryId, setBusyEntryId] = useState<string | null>(null);
-  const [visibleEntryCount, setVisibleEntryCount] = useState(ENTRY_BATCH_SIZE);
+  const [timelineOffset, setTimelineOffset] = useState(0);
+  const [hasMoreEntries, setHasMoreEntries] = useState(false);
+  const [isLoadingMoreEntries, setIsLoadingMoreEntries] = useState(false);
+  const [calendarRefreshToken, setCalendarRefreshToken] = useState(0);
   const [sectionVisibility, setSectionVisibility] = useState<Record<string, number>>({ composer: 1 });
   const [selectedPhotoEntryId, setSelectedPhotoEntryId] = useState<string | null>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
-  const [isPhotoZoomed, setIsPhotoZoomed] = useState(false);
   const [isNearTop, setIsNearTop] = useState(true);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchRequestIdRef = useRef(0);
 
   const autoSubmitLockRef = useRef(false);
   const supabaseRef = useRef<SupabaseClient | null>(null);
@@ -190,10 +225,12 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
   const canSubmit = draftBody.trim().length > 0 || draftPhotos.length > 0;
   const isAuthenticated = Boolean(session);
-  const visibleEntries = useMemo(
-    () => entries.slice(0, Math.max(0, visibleEntryCount)),
-    [entries, visibleEntryCount],
+  const visibleEntries = entries;
+  const visibleSectionIds = useMemo(
+    () => ["composer", ...visibleEntries.map((entry) => entry.id)],
+    [visibleEntries],
   );
+  const visibleSectionIdsKey = useMemo(() => visibleSectionIds.join("|"), [visibleSectionIds]);
   const selectedPhotoEntry = useMemo(
     () =>
       selectedPhotoEntryId
@@ -219,7 +256,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   );
 
   const activeSectionId = useMemo(() => {
-    const ids = ["composer", ...visibleEntries.map((entry) => entry.id)];
+    const ids = visibleSectionIds;
     let winner = ids[0] ?? "composer";
     let winnerRatio = -1;
 
@@ -232,7 +269,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     }
 
     return winner;
-  }, [sectionVisibility, visibleEntries]);
+  }, [sectionVisibility, visibleSectionIds]);
   const isComposerFocus = activeSectionId === "composer" && isNearTop;
   // Logo is hidden while the composer (first) card is active; shown when scrolled to any entry, or on calendar view
   const showHeaderLogo = currentView === "calendar" || activeSectionId !== "composer";
@@ -359,6 +396,13 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
     return folders.find((folder) => folder.id === defaultFolderId)?.name ?? "landfill";
   }, [defaultFolderId, folders]);
+  const folderNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const folder of folders) {
+      map[folder.id] = folder.name;
+    }
+    return map;
+  }, [folders]);
 
   const persistPendingFlag = useCallback((value: boolean) => {
     if (typeof window === "undefined") return;
@@ -460,70 +504,247 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     return folder;
   }, []);
 
-  const loadEntries = useCallback(async (userId: string) => {
+  const mapRowsToEntriesWithSignedUrls = useCallback(async (entryRows: EntryRecord[]) => {
     const supabase = supabaseRef.current;
-    if (!supabase) return;
+    if (!supabase) {
+      return [] as EntryWithPhotos[];
+    }
 
-    setIsLoadingEntries(true);
-
-    try {
-      const { data, error } = await supabase
-        .from("entries")
-        .select(
-          "id, folder_id, body, created_at, updated_at, entry_photos(id, entry_id, storage_path, mime_type, size_bytes, display_order, created_at)",
-        )
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        throw error;
+    const allPhotos: EntryPhotoRecord[] = [];
+    for (const entry of entryRows) {
+      for (const photo of entry.entry_photos ?? []) {
+        allPhotos.push(photo);
       }
+    }
 
-      const entryRows = (data ?? []) as EntryRecord[];
+    const signedUrlMap = new Map<string, string>();
+    if (allPhotos.length > 0) {
+      const paths = allPhotos.map((photo) => photo.storage_path);
+      const { data: signedData, error: signedError } = await supabase
+        .storage
+        .from(PHOTO_BUCKET)
+        .createSignedUrls(paths, 60 * 60);
 
-      const allPhotos: { entryId: string; photo: EntryPhotoRecord }[] = [];
-      for (const entry of entryRows) {
-        for (const photo of entry.entry_photos ?? []) {
-          allPhotos.push({ entryId: entry.id, photo });
-        }
-      }
-
-      const signedUrlMap = new Map<string, string>();
-      if (allPhotos.length > 0) {
-        const paths = allPhotos.map((item) => item.photo.storage_path);
-        const { data: signedData, error: signedError } = await supabase
-          .storage
-          .from(PHOTO_BUCKET)
-          .createSignedUrls(paths, 60 * 60);
-
-        if (!signedError && signedData) {
-          for (const item of signedData) {
-            if (item.signedUrl && !item.error) {
-              signedUrlMap.set(item.path ?? "", item.signedUrl);
-            }
+      if (!signedError && signedData) {
+        for (const item of signedData) {
+          if (item.signedUrl && !item.error) {
+            signedUrlMap.set(item.path ?? "", item.signedUrl);
           }
         }
       }
+    }
 
-      const entriesWithSignedUrls: EntryWithPhotos[] = entryRows.map((entry) => {
-        const photos = [...(entry.entry_photos ?? [])].sort(
-          (a, b) => a.display_order - b.display_order,
-        );
-        const photosWithUrl: EntryPhotoWithUrl[] = photos.map((photo) => ({
-          ...photo,
-          signed_url: signedUrlMap.get(photo.storage_path) ?? null,
-        }));
-        return { ...entry, entry_photos: photosWithUrl };
-      });
+    return entryRows.map((entry) => {
+      const photos = [...(entry.entry_photos ?? [])].sort((a, b) => a.display_order - b.display_order);
+      const photosWithUrl: EntryPhotoWithUrl[] = photos.map((photo) => ({
+        ...photo,
+        signed_url: signedUrlMap.get(photo.storage_path) ?? null,
+      }));
+      return { ...entry, entry_photos: photosWithUrl };
+    });
+  }, []);
 
-      setEntries(entriesWithSignedUrls);
+  const fetchTimelinePage = useCallback(async (userId: string, offset: number) => {
+    const supabase = supabaseRef.current;
+    if (!supabase) {
+      throw new Error("Supabase client is not ready yet.");
+    }
+
+    const fetchSize = TIMELINE_PAGE_SIZE + 1;
+    const { data, error } = await supabase
+      .from("entries")
+      .select(ENTRY_QUERY_SELECT)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + fetchSize - 1);
+
+    if (error) {
+      throw error;
+    }
+
+    const rows = (data ?? []) as EntryRecord[];
+    const hasMore = rows.length > TIMELINE_PAGE_SIZE;
+    const pageRows = hasMore ? rows.slice(0, TIMELINE_PAGE_SIZE) : rows;
+    const pageEntries = await mapRowsToEntriesWithSignedUrls(pageRows);
+
+    return {
+      entries: pageEntries,
+      nextOffset: offset + pageEntries.length,
+      hasMore,
+    };
+  }, [mapRowsToEntriesWithSignedUrls]);
+
+  const loadInitialTimeline = useCallback(async (userId: string) => {
+    setIsLoadingEntries(true);
+    setIsLoadingMoreEntries(false);
+
+    try {
+      const firstPage = await fetchTimelinePage(userId, 0);
+      setEntries(firstPage.entries);
+      setTimelineOffset(firstPage.nextOffset);
+      setHasMoreEntries(firstPage.hasMore);
       setTimelineNotice(null);
     } catch (error) {
       setTimelineNotice(toErrorMessage(error));
+      setEntries([]);
+      setTimelineOffset(0);
+      setHasMoreEntries(false);
     } finally {
       setIsLoadingEntries(false);
     }
+  }, [fetchTimelinePage]);
+
+  const loadMoreTimeline = useCallback(async (userId: string): Promise<boolean> => {
+    if (isLoadingEntries || isLoadingMoreEntries || !hasMoreEntries) {
+      return false;
+    }
+
+    setIsLoadingMoreEntries(true);
+    try {
+      const nextPage = await fetchTimelinePage(userId, timelineOffset);
+      setEntries((previous) => mergeEntriesById(previous, nextPage.entries));
+      setTimelineOffset(nextPage.nextOffset);
+      setHasMoreEntries(nextPage.hasMore);
+      return nextPage.entries.length > 0;
+    } catch (error) {
+      setTimelineNotice(toErrorMessage(error));
+      return false;
+    } finally {
+      setIsLoadingMoreEntries(false);
+    }
+  }, [fetchTimelinePage, hasMoreEntries, isLoadingEntries, isLoadingMoreEntries, timelineOffset]);
+
+  const ensureTimelineEntryLoaded = useCallback(async (userId: string, entryId: string): Promise<boolean> => {
+    let workingEntries = entries;
+    let workingOffset = timelineOffset;
+    let workingHasMore = hasMoreEntries;
+
+    if (workingEntries.some((entry) => entry.id === entryId)) {
+      return true;
+    }
+
+    while (workingHasMore) {
+      const nextPage = await fetchTimelinePage(userId, workingOffset);
+      workingEntries = mergeEntriesById(workingEntries, nextPage.entries);
+      workingOffset = nextPage.nextOffset;
+      workingHasMore = nextPage.hasMore;
+
+      setEntries(workingEntries);
+      setTimelineOffset(workingOffset);
+      setHasMoreEntries(workingHasMore);
+
+      if (workingEntries.some((entry) => entry.id === entryId)) {
+        return true;
+      }
+
+      if (nextPage.entries.length === 0) {
+        break;
+      }
+    }
+
+    return workingEntries.some((entry) => entry.id === entryId);
+  }, [entries, fetchTimelinePage, hasMoreEntries, timelineOffset]);
+
+  const searchEntriesByTerm = useCallback(async (userId: string, term: string): Promise<SearchResultItem[]> => {
+    const supabase = supabaseRef.current;
+    if (!supabase) {
+      return [];
+    }
+
+    const query = term.trim();
+    if (query.length < MIN_SEARCH_CHARS) {
+      return [];
+    }
+
+    const { data, error } = await supabase
+      .from("entries")
+      .select("id, folder_id, body, created_at")
+      .eq("user_id", userId)
+      .ilike("body", `%${query}%`)
+      .order("created_at", { ascending: false })
+      .limit(SEARCH_RESULT_LIMIT);
+
+    if (error) {
+      throw error;
+    }
+
+    return ((data ?? []) as Array<{
+      id: string;
+      folder_id: string;
+      body: string;
+      created_at: string;
+    }>).map((row) => ({
+      ...row,
+      match_source: "content",
+    }));
   }, []);
+
+  const loadCalendarMonthData = useCallback(async (year: number, month: number): Promise<CalendarMonthData> => {
+    const supabase = supabaseRef.current;
+    const userId = session?.user.id;
+    if (!supabase || !userId) {
+      return { entries: [], hasPrev: false, hasNext: false, yearOptions: [new Date().getFullYear()] };
+    }
+
+    const { startIso, endIso } = getMonthBoundsUtc(year, month);
+
+    const [monthResult, prevResult, nextResult, yearsResult] = await Promise.all([
+      supabase
+        .from("entries")
+        .select(ENTRY_QUERY_SELECT)
+        .eq("user_id", userId)
+        .gte("created_at", startIso)
+        .lt("created_at", endIso)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("entries")
+        .select("id")
+        .eq("user_id", userId)
+        .lt("created_at", startIso)
+        .order("created_at", { ascending: false })
+        .limit(1),
+      supabase
+        .from("entries")
+        .select("id")
+        .eq("user_id", userId)
+        .gte("created_at", endIso)
+        .order("created_at", { ascending: true })
+        .limit(1),
+      supabase
+        .from("entries")
+        .select("created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    if (monthResult.error) throw monthResult.error;
+    if (prevResult.error) throw prevResult.error;
+    if (nextResult.error) throw nextResult.error;
+    if (yearsResult.error) throw yearsResult.error;
+
+    const monthRows = (monthResult.data ?? []) as EntryRecord[];
+    const monthEntries: EntryWithPhotos[] = monthRows.map((entry) => {
+      const photos = [...(entry.entry_photos ?? [])].sort((a, b) => a.display_order - b.display_order);
+      const photosWithUrl: EntryPhotoWithUrl[] = photos.map((photo) => ({ ...photo, signed_url: null }));
+      return { ...entry, entry_photos: photosWithUrl };
+    });
+
+    const yearSet = new Set<number>();
+    yearSet.add(new Date().getFullYear());
+    yearSet.add(year);
+    for (const item of yearsResult.data ?? []) {
+      if (item.created_at) {
+        yearSet.add(new Date(item.created_at).getFullYear());
+      }
+    }
+
+    return {
+      entries: monthEntries,
+      hasPrev: (prevResult.data?.length ?? 0) > 0,
+      hasNext: (nextResult.data?.length ?? 0) > 0,
+      yearOptions: Array.from(yearSet).sort((a, b) => b - a),
+    };
+  }, [session?.user.id]);
 
   const loadProfile = useCallback(async (userId: string) => {
     const supabase = supabaseRef.current;
@@ -664,7 +885,8 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
       clearDraftState();
       clearPendingSubmit();
-      await loadEntries(userId);
+      await loadInitialTimeline(userId);
+      setCalendarRefreshToken((value) => value + 1);
 
       // Pre-seed the new entry's visibility so it renders as spotlightActive
       // immediately instead of starting blurred with spotlightDim
@@ -695,7 +917,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     draftPhotos,
     ensureDefaultFolder,
     folders,
-    loadEntries,
+    loadInitialTimeline,
     session?.user.id,
   ]);
 
@@ -743,17 +965,17 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
         if (selectedPhotoEntryId === entry.id) {
           setSelectedPhotoEntryId(null);
           setSelectedPhotoId(null);
-          setIsPhotoZoomed(false);
         }
 
-        await loadEntries(userId);
+        await loadInitialTimeline(userId);
+        setCalendarRefreshToken((value) => value + 1);
       } catch (error) {
         setTimelineNotice(toErrorMessage(error));
       } finally {
         setBusyEntryId(null);
       }
     },
-    [editingEntryId, loadEntries, selectedPhotoEntryId, session?.user.id],
+    [editingEntryId, loadInitialTimeline, selectedPhotoEntryId, session?.user.id],
   );
 
   const handleRemoveEntryPhoto = useCallback(
@@ -777,14 +999,14 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
         }
 
         await supabase.storage.from(PHOTO_BUCKET).remove([photo.storage_path]);
-        await loadEntries(userId);
+        await loadInitialTimeline(userId);
       } catch (error) {
         setTimelineNotice(toErrorMessage(error));
       } finally {
         setBusyEntryId(null);
       }
     },
-    [loadEntries, session?.user.id],
+    [loadInitialTimeline, session?.user.id],
   );
 
   const closeConfirmDialog = useCallback(() => {
@@ -1062,10 +1284,16 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       setFolders([]);
       setDefaultFolderId(null);
       setEntries([]);
+      setTimelineOffset(0);
+      setHasMoreEntries(false);
+      setIsLoadingMoreEntries(false);
       setIsComposerToolsOpen(false);
       setProfile(null);
       setIsProfileModalOpen(false);
       setProfileNotice(null);
+      setSearchResults([]);
+      setSearchTerm("");
+      setSearchNotice(null);
       clearProfileAvatarDraft();
       return;
     }
@@ -1073,12 +1301,12 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     void (async () => {
       try {
         await ensureDefaultFolder(userId);
-        await Promise.all([loadEntries(userId), loadProfile(userId)]);
+        await Promise.all([loadInitialTimeline(userId), loadProfile(userId)]);
       } catch (error) {
         setTimelineNotice(toErrorMessage(error));
       }
     })();
-  }, [clearProfileAvatarDraft, ensureDefaultFolder, loadEntries, loadProfile, session?.user.id]);
+  }, [clearProfileAvatarDraft, ensureDefaultFolder, loadInitialTimeline, loadProfile, session?.user.id]);
 
   useEffect(() => {
     if (!session || !pendingSubmit || autoSubmitLockRef.current) {
@@ -1163,16 +1391,11 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
   }, [editingEntryId]);
 
   useEffect(() => {
-    setVisibleEntryCount(Math.min(ENTRY_BATCH_SIZE, entries.length));
-  }, [entries.length]);
-
-  useEffect(() => {
     if (!selectedPhotoEntryId) return;
 
     if (!selectedPhotoEntry || selectedPhotoEntryPhotos.length === 0) {
       setSelectedPhotoEntryId(null);
       setSelectedPhotoId(null);
-      setIsPhotoZoomed(false);
       return;
     }
 
@@ -1191,10 +1414,34 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
-    if (!("composer" in sectionVisibilityRef.current)) {
-      sectionVisibilityRef.current.composer = 1;
+    const nextVisibility: Record<string, number> = {};
+    for (const sectionId of visibleSectionIds) {
+      nextVisibility[sectionId] =
+        sectionVisibilityRef.current[sectionId] ?? (sectionId === "composer" ? 1 : 0);
     }
-    setSectionVisibility({ ...sectionVisibilityRef.current });
+    sectionVisibilityRef.current = nextVisibility;
+    setSectionVisibility({ ...nextVisibility });
+
+    const measureVisibilityNow = () => {
+      const rootRect = scroller.getBoundingClientRect();
+      const sections = scroller.querySelectorAll<HTMLElement>("[data-section-id]");
+      const measured: Record<string, number> = { ...sectionVisibilityRef.current };
+
+      for (const section of sections) {
+        const sectionId = section.dataset.sectionId;
+        if (!sectionId || !(sectionId in measured)) continue;
+
+        const rect = section.getBoundingClientRect();
+        const visibleTop = Math.max(rect.top, rootRect.top);
+        const visibleBottom = Math.min(rect.bottom, rootRect.bottom);
+        const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+        measured[sectionId] = rect.height > 0 ? Math.min(1, visibleHeight / rect.height) : 0;
+      }
+
+      sectionVisibilityRef.current = measured;
+      setSectionVisibility({ ...measured });
+      requestSpotlightUpdateRef.current();
+    };
 
     const thresholds = [0, 0.15, 0.35, 0.5, 0.75, 1];
 
@@ -1203,7 +1450,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       (entriesFromObserver) => {
         for (const item of entriesFromObserver) {
           const sectionId = (item.target as HTMLElement).dataset.sectionId;
-          if (!sectionId) continue;
+          if (!sectionId || !(sectionId in sectionVisibilityRef.current)) continue;
           sectionVisibilityRef.current[sectionId] = item.intersectionRatio;
         }
         if (!visibilityFlushTimer) {
@@ -1225,25 +1472,31 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       observer.observe(section);
     }
 
+    measureVisibilityNow();
+    const frameId = window.requestAnimationFrame(measureVisibilityNow);
+
     return () => {
       observer.disconnect();
       if (visibilityFlushTimer) clearTimeout(visibilityFlushTimer);
+      window.cancelAnimationFrame(frameId);
     };
-  }, [visibleEntries.length]);
+  }, [visibleSectionIds, visibleSectionIdsKey]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
     const trigger = loadMoreTriggerRef.current;
+    const userId = session?.user.id;
 
     if (!scroller || !trigger) return;
-    if (visibleEntryCount >= entries.length) return;
+    if (!userId || currentView !== "timeline") return;
+    if (isLoadingEntries || isLoadingMoreEntries || !hasMoreEntries) return;
 
     const observer = new IntersectionObserver(
       (observerEntries) => {
         const entry = observerEntries[0];
         if (!entry?.isIntersecting) return;
 
-        setVisibleEntryCount((current) => Math.min(current + ENTRY_BATCH_SIZE, entries.length));
+        void loadMoreTimeline(userId);
       },
       {
         root: scroller,
@@ -1257,7 +1510,14 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     return () => {
       observer.disconnect();
     };
-  }, [entries.length, visibleEntryCount]);
+  }, [
+    currentView,
+    hasMoreEntries,
+    isLoadingEntries,
+    isLoadingMoreEntries,
+    loadMoreTimeline,
+    session?.user.id,
+  ]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -1399,7 +1659,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
       const a = measured[0];
       if (!a) return;
-
       const targetX = a.rect.left + a.rect.width / 2;
       const targetY = a.rect.top + a.rect.height / 2;
       const targetRx = clamp(a.rect.width * 0.56 + 200, 330, viewW * 0.44 + 50);
@@ -1709,25 +1968,38 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
       setEditingEntryId(null);
       setEditingBody("");
       setEditingDateTime("");
-      await loadEntries(userId);
+      await loadInitialTimeline(userId);
+      setCalendarRefreshToken((value) => value + 1);
     } catch (error) {
       setTimelineNotice(toErrorMessage(error));
     } finally {
       setIsSavingEdit(false);
     }
-  }, [editingBody, editingDateTime, editingEntryId, loadEntries, session?.user.id]);
+  }, [editingBody, editingDateTime, editingEntryId, loadInitialTimeline, session?.user.id]);
 
   const openPhotoPanel = useCallback((entryId: string, photoId: string) => {
     setSelectedPhotoEntryId(entryId);
     setSelectedPhotoId(photoId);
-    setIsPhotoZoomed(false);
   }, []);
 
   const closePhotoPanel = useCallback(() => {
     setSelectedPhotoEntryId(null);
     setSelectedPhotoId(null);
-    setIsPhotoZoomed(false);
   }, []);
+
+  useEffect(() => {
+    if (!selectedPhotoEntryId) return;
+
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (confirmDialog.kind !== "idle") return;
+      event.preventDefault();
+      closePhotoPanel();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closePhotoPanel, confirmDialog.kind, selectedPhotoEntryId]);
 
   const showPrevPhoto = useCallback(() => {
     if (selectedPhotoIndex <= 0) return;
@@ -1735,7 +2007,6 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     if (!previous) return;
 
     setSelectedPhotoId(previous.id);
-    setIsPhotoZoomed(false);
   }, [selectedPhotoEntryPhotos, selectedPhotoIndex]);
 
   const showNextPhoto = useCallback(() => {
@@ -1744,8 +2015,127 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     if (!next) return;
 
     setSelectedPhotoId(next.id);
-    setIsPhotoZoomed(false);
   }, [selectedPhotoEntryPhotos, selectedPhotoIndex]);
+
+  const openSearchModal = useCallback(() => {
+    setIsMenuOpen(false);
+    setIsSearchModalOpen(true);
+  }, []);
+
+  const closeSearchModal = useCallback(() => {
+    setIsSearchModalOpen(false);
+    setSearchTerm("");
+    setSearchResults([]);
+    setSearchNotice(null);
+    setIsSearching(false);
+    searchRequestIdRef.current += 1;
+  }, []);
+
+  const focusTimelineEntry = useCallback(async (entryId: string) => {
+    const userId = session?.user.id;
+    if (!userId) return;
+
+    setCurrentView("timeline");
+    const isLoaded = await ensureTimelineEntryLoaded(userId, entryId);
+
+    requestAnimationFrame(() => {
+      const scroller = scrollerRef.current;
+      if (!scroller) return;
+      const section = scroller.querySelector<HTMLElement>(`[data-section-id="${entryId}"]`);
+      if (section) {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (!isLoaded) {
+        setTimelineNotice("Could not locate that dump in timeline.");
+      }
+    });
+  }, [ensureTimelineEntryLoaded, session?.user.id]);
+
+  const handleSelectSearchResult = useCallback((entryId: string) => {
+    closeSearchModal();
+    void focusTimelineEntry(entryId);
+  }, [closeSearchModal, focusTimelineEntry]);
+
+  useEffect(() => {
+    if (!isSearchModalOpen) return;
+    const frameId = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isSearchModalOpen]);
+
+  useEffect(() => {
+    const onGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
+      const isK = event.key.toLowerCase() === "k";
+      if ((event.metaKey || event.ctrlKey) && isK) {
+        event.preventDefault();
+        openSearchModal();
+        return;
+      }
+
+      if (event.key === "Escape" && isSearchModalOpen) {
+        event.preventDefault();
+        closeSearchModal();
+      }
+    };
+
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onGlobalKeyDown);
+    };
+  }, [closeSearchModal, isSearchModalOpen, openSearchModal]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!isSearchModalOpen) {
+      return;
+    }
+
+    if (!userId) {
+      setSearchResults([]);
+      setSearchNotice("Sign in to search saved dumps.");
+      setIsSearching(false);
+      return;
+    }
+
+    const query = searchTerm.trim();
+    if (query.length < MIN_SEARCH_CHARS) {
+      setSearchResults([]);
+      setSearchNotice(null);
+      setIsSearching(false);
+      searchRequestIdRef.current += 1;
+      return;
+    }
+
+    const requestId = ++searchRequestIdRef.current;
+    setIsSearching(true);
+    setSearchNotice(null);
+
+    const timerId = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const results = await searchEntriesByTerm(userId, query);
+          if (requestId !== searchRequestIdRef.current) return;
+          setSearchResults(results);
+          setSearchNotice(results.length === 0 ? "No matching dumps yet." : null);
+        } catch (error) {
+          if (requestId !== searchRequestIdRef.current) return;
+          setSearchResults([]);
+          setSearchNotice(toErrorMessage(error));
+        } finally {
+          if (requestId === searchRequestIdRef.current) {
+            setIsSearching(false);
+          }
+        }
+      })();
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [isSearchModalOpen, searchEntriesByTerm, searchTerm, session?.user.id]);
 
   const handleSignOut = useCallback(async () => {
     const supabase = supabaseRef.current;
@@ -1759,6 +2149,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
     setIsMenuOpen(false);
     setIsComposerToolsOpen(false);
+    closeSearchModal();
     setEditingEntryId(null);
     setEditingBody("");
     setEditingDateTime("");
@@ -1767,7 +2158,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
     setProfileNotice(null);
     clearProfileAvatarDraft();
     closePhotoPanel();
-  }, [clearProfileAvatarDraft, closePhotoPanel]);
+  }, [clearProfileAvatarDraft, closePhotoPanel, closeSearchModal]);
 
   if (isMissingSupabaseEnv) {
     return (
@@ -1809,62 +2200,73 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
         >
           dumpster.
         </button>
-        <div ref={menuRef} className={styles.menuRoot}>
+        <div className={styles.headerActions}>
           <button
             type="button"
-            className={styles.menuButton}
-            onClick={() => setIsMenuOpen((open) => !open)}
-            aria-expanded={isMenuOpen}
-            aria-label="Open menu"
+            className={styles.searchTrigger}
+            onClick={openSearchModal}
+            aria-label="Search dumps"
+            title="Search (Cmd/Ctrl + K)"
           >
-            <span className={styles.menuLine} />
-            <span className={styles.menuLine} />
-            <span className={styles.menuLine} />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           </button>
-          {isMenuOpen ? (
-            <div className={styles.menuPanel}>
-              <button
-                type="button"
-                className={clsx(styles.menuItem, currentView === "timeline" && styles.activeMenuItem)}
-                onClick={() => { setCurrentView("timeline"); setIsMenuOpen(false); }}
-              >
-                Timeline
-              </button>
-              <button
-                type="button"
-                className={clsx(styles.menuItem, currentView === "calendar" && styles.activeMenuItem)}
-                onClick={() => { setCurrentView("calendar"); setIsMenuOpen(false); }}
-              >
-                Calendar
-              </button>
-              <div className={styles.menuDivider} />
-              <button
-                type="button"
-                className={styles.menuItem}
-                disabled={!isAuthenticated}
-                onClick={openProfileModal}
-              >
-                Profile
-              </button>
-              <div className={styles.menuDivider} />
-              {isAuthenticated ? (
-                <button type="button" className={styles.menuItem} onClick={handleSignOut}>
-                  Sign out
+          <div ref={menuRef} className={styles.menuRoot}>
+            <button
+              type="button"
+              className={styles.menuButton}
+              onClick={() => setIsMenuOpen((open) => !open)}
+              aria-expanded={isMenuOpen}
+              aria-label="Open menu"
+            >
+              <span className={styles.menuLine} />
+              <span className={styles.menuLine} />
+              <span className={styles.menuLine} />
+            </button>
+            {isMenuOpen ? (
+              <div className={styles.menuPanel}>
+                <button
+                  type="button"
+                  className={clsx(styles.menuItem, currentView === "timeline" && styles.activeMenuItem)}
+                  onClick={() => { setCurrentView("timeline"); setIsMenuOpen(false); }}
+                >
+                  Timeline
                 </button>
-              ) : (
+                <button
+                  type="button"
+                  className={clsx(styles.menuItem, currentView === "calendar" && styles.activeMenuItem)}
+                  onClick={() => { setCurrentView("calendar"); setIsMenuOpen(false); }}
+                >
+                  Calendar
+                </button>
+                <div className={styles.menuDivider} />
                 <button
                   type="button"
                   className={styles.menuItem}
-                  onClick={() => {
-                    setAuthNotice(null);
-                    setIsAuthModalOpen(true);
-                  }}
+                  disabled={!isAuthenticated}
+                  onClick={openProfileModal}
                 >
-                  Sign in
+                  Profile
                 </button>
-              )}
-            </div>
-          ) : null}
+                <div className={styles.menuDivider} />
+                {isAuthenticated ? (
+                  <button type="button" className={styles.menuItem} onClick={handleSignOut}>
+                    Sign out
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={() => {
+                      setAuthNotice(null);
+                      setIsAuthModalOpen(true);
+                    }}
+                  >
+                    Sign in
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -2163,10 +2565,12 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           );
         })}
 
-        {!isLoadingEntries && visibleEntryCount < entries.length ? (
+        {!isLoadingEntries && (hasMoreEntries || isLoadingMoreEntries) ? (
           <section className={styles.loadMoreSection}>
             <div ref={loadMoreTriggerRef} className={styles.loadMoreTrigger} />
-            <p className={styles.loadingMoreLabel}>loading more dumps...</p>
+            <p className={styles.loadingMoreLabel}>
+              {isLoadingMoreEntries ? "loading more dumps..." : "scroll for more dumps"}
+            </p>
           </section>
         ) : null}
 
@@ -2175,85 +2579,100 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
 
       {currentView === "calendar" && (
         <CalendarView
-          entries={entries}
           folders={folders}
+          loadMonthData={loadCalendarMonthData}
+          refreshToken={calendarRefreshToken}
           onClose={() => setCurrentView("timeline")}
           onDeleteEntry={(entry: EntryWithPhotos) => setConfirmDialog({ kind: "delete-entry", entry })}
           onDeleteEntries={(entriesToDelete: EntryWithPhotos[]) => setConfirmDialog({ kind: "delete-entries", entries: entriesToDelete })}
           onSelectEntry={(entryId: string) => {
-            const entryIndex = entries.findIndex((e) => e.id === entryId);
-            if (entryIndex >= 0) {
-              setVisibleEntryCount(Math.max(visibleEntryCount, entryIndex + 1));
-            }
-            setCurrentView("timeline");
-            requestAnimationFrame(() => {
-              const scroller = scrollerRef.current;
-              if (!scroller) return;
-              const section = scroller.querySelector<HTMLElement>(`[data-section-id="${entryId}"]`);
-              if (section) {
-                section.scrollIntoView({ behavior: "smooth", block: "start" });
-              }
-            });
+            void focusTimelineEntry(entryId);
           }}
         />
       )}
+
+      {isSearchModalOpen ? (
+        <div
+          className={styles.modalBackdrop}
+          data-modal-root="true"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeSearchModal();
+            }
+          }}
+        >
+          <section className={clsx(styles.modalCard, styles.searchCard)}>
+            <div className={styles.searchHeader}>
+              <h2>search dumps</h2>
+              <button type="button" className={styles.modalClose} onClick={closeSearchModal}>
+                close
+              </button>
+            </div>
+            <input
+              ref={searchInputRef}
+              type="text"
+              className={styles.searchInput}
+              placeholder="Type to search content..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+            <p className={styles.searchHint}>searching content now. tags coming soon.</p>
+
+            {isSearching ? (
+              <p className={styles.searchEmpty}>searching...</p>
+            ) : searchNotice ? (
+              <p className={styles.searchEmpty}>{searchNotice}</p>
+            ) : searchTerm.trim().length < MIN_SEARCH_CHARS ? (
+              <p className={styles.searchEmpty}>Type at least {MIN_SEARCH_CHARS} characters.</p>
+            ) : (
+              <div className={styles.searchResults}>
+                {searchResults.map((result) => (
+                  <button
+                    key={result.id}
+                    type="button"
+                    className={styles.searchResultItem}
+                    onClick={() => {
+                      handleSelectSearchResult(result.id);
+                    }}
+                  >
+                    <span className={styles.searchResultDate}>{formatDate(result.created_at)}</span>
+                    <span className={styles.searchResultBody}>
+                      {result.body.length > 180 ? `${result.body.slice(0, 180)}...` : result.body}
+                    </span>
+                    <span className={styles.searchResultMeta}>
+                      {folderNameMap[result.folder_id] ?? "landfill"} · {result.match_source}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : null}
 
       {selectedPhotoEntry && selectedPhoto ? (
         <div
           className={styles.photoOverlay}
           data-photo-overlay="true"
           onClick={closePhotoPanel}
-          onWheel={(e) => {
-            e.stopPropagation();
-            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
-            if (!container) return;
-            const scale = parseFloat(container.dataset.scale ?? "1");
-            const next = Math.min(Math.max(scale + (e.deltaY < 0 ? 0.15 : -0.15), 0.5), 6);
-            container.dataset.scale = String(next);
-            const img = container.querySelector<HTMLImageElement>('img');
-            if (img) img.style.transform = `scale(${next})`;
-          }}
           onTouchStart={(e) => {
-            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
-            if (!container) return;
-            if (e.touches.length === 2) {
-              const dx = e.touches[0].clientX - e.touches[1].clientX;
-              const dy = e.touches[0].clientY - e.touches[1].clientY;
-              container.dataset.pinchStart = String(Math.hypot(dx, dy));
-              container.dataset.scaleStart = container.dataset.scale ?? "1";
-            } else if (e.touches.length === 1) {
-              container.dataset.swipeX = String(e.touches[0].clientX);
-              container.dataset.swipeY = String(e.touches[0].clientY);
-            }
-          }}
-          onTouchMove={(e) => {
-            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
-            if (!container) return;
-            if (e.touches.length === 2) {
-              const dx = e.touches[0].clientX - e.touches[1].clientX;
-              const dy = e.touches[0].clientY - e.touches[1].clientY;
-              const dist = Math.hypot(dx, dy);
-              const startDist = parseFloat(container.dataset.pinchStart ?? "1");
-              const startScale = parseFloat(container.dataset.scaleStart ?? "1");
-              const next = Math.min(Math.max(startScale * (dist / startDist), 0.5), 6);
-              container.dataset.scale = String(next);
-              const img = container.querySelector<HTMLImageElement>('img');
-              if (img) img.style.transform = `scale(${next})`;
-            }
+            const container = e.currentTarget.querySelector<HTMLDivElement>("[data-photo-swipe-root]");
+            if (!container || e.touches.length !== 1) return;
+            container.dataset.swipeX = String(e.touches[0].clientX);
+            container.dataset.swipeY = String(e.touches[0].clientY);
           }}
           onTouchEnd={(e) => {
-            const container = e.currentTarget.querySelector<HTMLDivElement>('[data-photo-zoom]');
+            const container = e.currentTarget.querySelector<HTMLDivElement>("[data-photo-swipe-root]");
             if (!container) return;
-            const scale = parseFloat(container.dataset.scale ?? "1");
-            if (scale > 1.05) return;
             const startX = parseFloat(container.dataset.swipeX ?? "0");
             const startY = parseFloat(container.dataset.swipeY ?? "0");
+            container.dataset.swipeX = "";
+            container.dataset.swipeY = "";
             if (!startX) return;
             const endX = e.changedTouches[0]?.clientX ?? startX;
             const endY = e.changedTouches[0]?.clientY ?? startY;
             const deltaX = startX - endX;
             const deltaY = Math.abs(startY - endY);
-            container.dataset.swipeX = "";
             if (deltaY > Math.abs(deltaX)) return;
             if (Math.abs(deltaX) < 50) return;
             if (deltaX > 0) showNextPhoto();
@@ -2291,7 +2710,7 @@ export function DumpsterApp({ supabaseUrl, supabaseAnonKey }: DumpsterAppProps =
           )}
 
           {/* Photo itself */}
-          <div data-photo-zoom data-scale="1" className={styles.photoZoomWrap} onClick={(e) => e.stopPropagation()}>
+          <div data-photo-swipe-root className={styles.photoZoomWrap} onClick={(e) => e.stopPropagation()}>
             <img
               key={selectedPhoto.id}
               src={selectedPhoto.signed_url ?? ""}

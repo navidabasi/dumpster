@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import type { EntryWithPhotos, FolderRecord } from "@/lib/types";
+import type { CalendarMonthData, EntryWithPhotos, FolderRecord } from "@/lib/types";
 import styles from "./calendar-view.module.css";
 
 const MONTH_NAMES = [
@@ -24,26 +24,44 @@ function formatCardDate(value: string): string {
 }
 
 type CalendarViewProps = {
-  entries: EntryWithPhotos[];
   folders: FolderRecord[];
+  loadMonthData: (year: number, month: number) => Promise<CalendarMonthData>;
+  refreshToken: number;
   onClose: () => void;
   onSelectEntry: (entryId: string) => void;
   onDeleteEntry: (entry: EntryWithPhotos) => void;
   onDeleteEntries: (entries: EntryWithPhotos[]) => void;
 };
 
-export function CalendarView({ entries, folders, onClose, onSelectEntry, onDeleteEntry, onDeleteEntries }: CalendarViewProps) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth());
+export function CalendarView({
+  folders,
+  loadMonthData,
+  refreshToken,
+  onClose,
+  onSelectEntry,
+  onDeleteEntry,
+  onDeleteEntries,
+}: CalendarViewProps) {
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
+  const currentMonth = useMemo(() => new Date().getMonth(), []);
+  const [year, setYear] = useState(currentYear);
+  const [month, setMonth] = useState(currentMonth);
   const [pickerType, setPickerType] = useState<"month" | "year" | null>(null);
   const [pickerYear, setPickerYear] = useState(year);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isSelecting, setIsSelecting] = useState(false);
 
+  const [monthEntries, setMonthEntries] = useState<EntryWithPhotos[]>([]);
+  const [hasPrev, setHasPrev] = useState(false);
+  const [hasNext, setHasNext] = useState(false);
+  const [yearOptions, setYearOptions] = useState<number[]>([currentYear]);
+  const [isLoadingMonth, setIsLoadingMonth] = useState(true);
+  const [monthNotice, setMonthNotice] = useState<string | null>(null);
+
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const touchStartX = useRef<number>(0);
+  const loadRequestIdRef = useRef(0);
 
   const setCardRef = useCallback((id: string) => (node: HTMLDivElement | null) => {
     if (node) cardRefs.current.set(id, node);
@@ -66,12 +84,33 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
     return () => overlay.removeEventListener("mousemove", onMouseMove);
   }, []);
 
-  const monthEntries = useMemo(() => {
-    return entries.filter((e) => {
-      const d = new Date(e.created_at);
-      return d.getFullYear() === year && d.getMonth() === month;
-    });
-  }, [entries, year, month]);
+  useEffect(() => {
+    const requestId = ++loadRequestIdRef.current;
+
+    void loadMonthData(year, month)
+      .then((data) => {
+        if (requestId !== loadRequestIdRef.current) return;
+        setMonthEntries(data.entries);
+        setHasPrev(data.hasPrev);
+        setHasNext(data.hasNext);
+        setYearOptions(data.yearOptions.length > 0 ? data.yearOptions : [currentYear]);
+        setMonthNotice(null);
+      })
+      .catch((error: unknown) => {
+        if (requestId !== loadRequestIdRef.current) return;
+        setMonthEntries([]);
+        setHasPrev(false);
+        setHasNext(false);
+        setMonthNotice(error instanceof Error ? error.message : "Could not load calendar data.");
+      })
+      .finally(() => {
+        if (requestId === loadRequestIdRef.current) {
+          setIsLoadingMonth(false);
+          setSelectedIds(new Set());
+          setIsSelecting(false);
+        }
+      });
+  }, [currentYear, loadMonthData, month, refreshToken, year]);
 
   const folderMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -79,41 +118,53 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
     return map;
   }, [folders]);
 
-  const hasPrev = useMemo(() => entries.some((e) => {
-    const d = new Date(e.created_at);
-    return d.getFullYear() < year || (d.getFullYear() === year && d.getMonth() < month);
-  }), [entries, year, month]);
-
-  const hasNext = useMemo(() => entries.some((e) => {
-    const d = new Date(e.created_at);
-    return d.getFullYear() > year || (d.getFullYear() === year && d.getMonth() > month);
-  }), [entries, year, month]);
-
-  const yearOptions = useMemo(() => {
-    const years = new Set<number>();
-    for (const e of entries) years.add(new Date(e.created_at).getFullYear());
-    years.add(now.getFullYear());
-    return Array.from(years).sort((a, b) => b - a);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries]);
-
   const goToPrevMonth = () => {
-    if (month === 0) { setYear(year - 1); setMonth(11); } else setMonth(month - 1);
+    setIsLoadingMonth(true);
+    setMonthNotice(null);
+    if (month === 0) {
+      setYear(year - 1);
+      setMonth(11);
+    } else {
+      setMonth(month - 1);
+    }
     setSelectedIds(new Set());
   };
 
   const goToNextMonth = () => {
-    if (month === 11) { setYear(year + 1); setMonth(0); } else setMonth(month + 1);
+    setIsLoadingMonth(true);
+    setMonthNotice(null);
+    if (month === 11) {
+      setYear(year + 1);
+      setMonth(0);
+    } else {
+      setMonth(month + 1);
+    }
     setSelectedIds(new Set());
   };
 
-  const selectMonth = (m: number) => { setYear(pickerYear); setMonth(m); setPickerType(null); setSelectedIds(new Set()); };
-  const selectYear = (y: number) => { setYear(y); setPickerYear(y); setPickerType(null); setSelectedIds(new Set()); };
+  const selectMonth = (m: number) => {
+    setIsLoadingMonth(true);
+    setMonthNotice(null);
+    setYear(pickerYear);
+    setMonth(m);
+    setPickerType(null);
+    setSelectedIds(new Set());
+  };
+
+  const selectYear = (y: number) => {
+    setIsLoadingMonth(true);
+    setMonthNotice(null);
+    setYear(y);
+    setPickerYear(y);
+    setPickerType(null);
+    setSelectedIds(new Set());
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
@@ -126,8 +177,15 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
     }
   };
 
-  const enterSelectMode = () => { setIsSelecting(true); setSelectedIds(new Set()); };
-  const exitSelectMode = () => { setIsSelecting(false); setSelectedIds(new Set()); };
+  const enterSelectMode = () => {
+    setIsSelecting(true);
+    setSelectedIds(new Set());
+  };
+
+  const exitSelectMode = () => {
+    setIsSelecting(false);
+    setSelectedIds(new Set());
+  };
 
   const handleBulkDelete = () => {
     const toDelete = monthEntries.filter((e) => selectedIds.has(e.id));
@@ -141,7 +199,9 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
     <div
       ref={overlayRef}
       className={styles.overlay}
-      onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0].clientX;
+      }}
       onTouchEnd={(e) => {
         const delta = touchStartX.current - e.changedTouches[0].clientX;
         if (Math.abs(delta) < 50) return;
@@ -150,8 +210,6 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
       }}
     >
       <div className={styles.wrapper}>
-
-        {/* Top row: back + select controls */}
         <div className={styles.topRow}>
           <button type="button" className={styles.backButton} onClick={onClose}>
             &larr; Timeline
@@ -172,7 +230,7 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
                 </button>
               </>
             ) : (
-              monthEntries.length > 0 && (
+              !isLoadingMonth && monthEntries.length > 0 && (
                 <button type="button" className={styles.selectButton} onClick={enterSelectMode}>
                   Select
                 </button>
@@ -181,9 +239,8 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
           </div>
         </div>
 
-        {/* Month/year header */}
         <div className={styles.header}>
-          <button type="button" className={styles.navButton} onClick={goToPrevMonth} disabled={!hasPrev} aria-label="Previous month">
+          <button type="button" className={styles.navButton} onClick={goToPrevMonth} disabled={!hasPrev || isLoadingMonth} aria-label="Previous month">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
 
@@ -235,22 +292,26 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
             )}
           </div>
 
-          <button type="button" className={styles.navButton} onClick={goToNextMonth} disabled={!hasNext} aria-label="Next month">
+          <button type="button" className={styles.navButton} onClick={goToNextMonth} disabled={!hasNext || isLoadingMonth} aria-label="Next month">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
           </button>
         </div>
 
-        {monthEntries.length > 0 && (
+        {!isLoadingMonth && monthEntries.length > 0 && (
           <p className={styles.entryCount}>
             {monthEntries.length} dump{monthEntries.length !== 1 ? "s" : ""}
             {selectedIds.size > 0 && ` · ${selectedIds.size} selected`}
           </p>
         )}
 
-        {monthEntries.length > 0 ? (
+        {isLoadingMonth ? (
+          <p className={styles.emptyState}>Loading {MONTH_NAMES[month]} {year}...</p>
+        ) : monthNotice ? (
+          <p className={styles.emptyState}>{monthNotice}</p>
+        ) : monthEntries.length > 0 ? (
           <div className={styles.cardGrid}>
             {monthEntries.map((entry) => {
-              const photoCount = entry.entry_photos.filter((p) => p.signed_url).length;
+              const photoCount = entry.entry_photos.length;
               const isSelected = selectedIds.has(entry.id);
 
               return (
@@ -259,11 +320,13 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
                   ref={setCardRef(entry.id)}
                   className={clsx(styles.gridCard, isSelected && styles.gridCardSelected, isSelecting && styles.gridCardSelecting)}
                   onClick={() => {
-                    if (isSelecting) { toggleSelect(entry.id); return; }
+                    if (isSelecting) {
+                      toggleSelect(entry.id);
+                      return;
+                    }
                     onSelectEntry(entry.id);
                   }}
                 >
-                  {/* Selection checkbox */}
                   {isSelecting && (
                     <div className={clsx(styles.checkbox, isSelected && styles.checkboxChecked)} aria-hidden="true">
                       {isSelected && (
@@ -274,12 +337,14 @@ export function CalendarView({ entries, folders, onClose, onSelectEntry, onDelet
                     </div>
                   )}
 
-                  {/* Hover delete button (desktop, non-select mode) */}
                   {!isSelecting && (
                     <button
                       type="button"
                       className={styles.cardDeleteButton}
-                      onClick={(e) => { e.stopPropagation(); onDeleteEntry(entry); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteEntry(entry);
+                      }}
                       aria-label="Delete dump"
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
