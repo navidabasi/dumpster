@@ -1,7 +1,7 @@
 # dumpster.
 
 A minimal journaling web app with a lava-lamp gradient background where people can dump thoughts and attach photo stacks.
-
+Try a live demo at: https://dumpster-alpha.vercel.app/
 ## What v1 Includes
 
 - Centered composer with `dump it.` call-to-action
