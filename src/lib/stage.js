@@ -484,10 +484,12 @@ function mount(root, cv, look) {
   function theatre(L, dt, still) {
     if (!els.mask) return;
     const y0 = els.scr ? els.scr.scrollTop : 0;
+    // the page rests with a card near its top, so in a tall window the middle belongs to the card below it
+    const mid = secs.length ? Math.min(H / 2, secs[0].b[1]) : H / 2;
     let best = 0,
       bd = 1e9;
     secs.forEach((s, i) => {
-      const d = Math.abs(s.b[1] - y0 - H / 2);
+      const d = Math.abs(s.b[1] - y0 - mid);
       if (d < bd) {
         bd = d;
         best = i;

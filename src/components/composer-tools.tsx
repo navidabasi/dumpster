@@ -1,6 +1,5 @@
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { IMAGE_TYPES } from "@/data/types";
-import { playStartup } from "@/lib/startup-sound";
 import { addPhotos } from "@/state/draft";
 import { dumpIt, likeDraft } from "@/state/dumps";
 import { rig } from "@/state/rig";
@@ -30,7 +29,6 @@ export function useComposer() {
       placeholder: "brain feels messy today...",
       value: text,
       readOnly: busy,
-      onClick: playStartup,
       onKeyDown: onSendKey(() => void dumpIt()),
       onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
         setState({ text: event.target.value });

@@ -1,11 +1,12 @@
 import type { FirebaseOptions } from "firebase/app";
+import { clean } from "./clean";
 
 // Next.js copies these into the page at build time, so each one has to be written out in full.
 const keys = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: clean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY),
+  authDomain: clean(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN),
+  projectId: clean(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID),
+  appId: clean(process.env.NEXT_PUBLIC_FIREBASE_APP_ID),
 };
 
 const complete = Object.values(keys).every(Boolean);

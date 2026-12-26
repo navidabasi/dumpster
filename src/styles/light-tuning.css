@@ -40,7 +40,7 @@
 .o .theaterMask {
   will-change: auto;
   --spot-x: 50cqi;
-  --spot-y: calc(var(--H) * 0.54);
+  --spot-y: min(calc(var(--H) * 0.54), 500px);
   --spot-rx: min(56cqi, 620px);
   --spot-ry: min(calc(var(--H) * 0.48), 430px);
 }
@@ -213,6 +213,10 @@
   overflow-wrap: break-word;
 }
 .o .grow textarea {
+  /* a little wider than the words, so a click just beside them counts too */
+  width: calc(100% + 14px);
+  margin-left: -14px;
+  padding-left: 14px;
   height: 100%;
   overflow-y: auto;
   caret-color: #ffcf8f;
@@ -225,14 +229,16 @@
   mask-image: linear-gradient(transparent, #000 30px);
 }
 .o .grow.void:not(:focus-within)::before {
+  /* exactly where the real one appears */
   content: "";
-  position: absolute;
-  left: -7px;
-  top: 0.24em;
-  width: 2.5px;
-  height: 1.05em;
-  border-radius: 2px;
+  grid-area: 1/1;
+  justify-self: start;
+  align-self: start;
+  width: 2px;
+  height: 1.21em;
+  margin-top: calc(0.5lh - 0.605em);
   background: #ffcf8f;
+  pointer-events: none;
   animation: oblink 1.15s steps(1) infinite;
 }
 @keyframes oblink {
@@ -948,10 +954,6 @@
 .o.skPrint .pen:not(.pics) .grow {
   padding-top: 66px;
 }
-.o.skPrint .pen:not(.pics) .grow.void::before {
-  left: 25px;
-  top: calc(66px + 0.22em);
-}
 .o.skPrint .timelineCard:not(.pics) .entryBody {
   display: grid;
   align-content: center;
@@ -977,9 +979,6 @@
 }
 .o.skPrint .pics .grow.void::before {
   background: #c2573a !important;
-  left: 2px;
-  top: 19px;
-  height: 1.2em;
 }
 .o.skPrint .penRow,
 .o.skPrint .timelineActions {
@@ -1284,10 +1283,6 @@
   .o.skPrint .penLabel {
     left: 34px;
     top: 82px;
-  }
-  .o.skPrint .pen:not(.pics) .grow.void::before {
-    left: 17px;
-    top: calc(58px + 0.22em);
   }
   .o.skPrint .gridCard {
     min-height: 270px;

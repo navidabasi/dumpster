@@ -4,8 +4,8 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef } from "react";
 import { connection } from "@/data/config";
 import { aimFor } from "@/lib/scenery";
 import { mount } from "@/lib/stage";
-import { loadStartup } from "@/lib/startup-sound";
-import { type Theme, THEMES } from "@/lib/themes";
+import { playStartup } from "@/lib/startup-sound";
+import { DEFAULT_THEME, type Theme, THEMES } from "@/lib/themes";
 import { start } from "@/state/account";
 import { onKey } from "@/state/keys";
 import { restoreTheme } from "@/state/theme";
@@ -126,7 +126,7 @@ function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
     };
     return aimFor(scene, width, lightIsOn);
   });
-  loadStartup();
+  const hush = getState().theme === DEFAULT_THEME ? playStartup() : undefined;
   scrollToSection(true);
 
   let touched = false;
@@ -157,6 +157,7 @@ function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
     root.removeEventListener("touchstart", onTouchStart);
     root.removeEventListener("touchend", onTouchEnd);
     window.removeEventListener("keydown", onKeyDown);
+    hush?.();
     rig.stage?.stop();
     rig.stage = null;
     rig.root = null;

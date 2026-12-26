@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { getPlatformProxy } from "wrangler";
+import { clean } from "../src/data/clean.ts";
 import { files } from "../worker/files.ts";
 
 const PROJECT = "demo-dumpster";
@@ -121,4 +122,10 @@ it("stops before the free room runs out", async (t) => {
   assert.equal(await put(101), 507);
   assert.equal(await put(60), 201);
   assert.equal(await put(60), 507);
+});
+
+it("reads Firebase values copied with their quotation marks and commas", () => {
+  for (const copied of ['"demo-dumpster",', " 'demo-dumpster' ", "demo-dumpster"]) assert.equal(clean(copied), PROJECT);
+  assert.equal(clean('"1:23:web:4f",'), "1:23:web:4f");
+  assert.equal(clean(undefined), "");
 });
