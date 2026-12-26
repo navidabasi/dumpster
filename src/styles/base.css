@@ -512,19 +512,19 @@ body {
     rotate: none !important;
   }
   .dz .logo {
-    font-size: 78px;
+    font-size: 66px;
   }
   .dz .logo.big {
-    transform: translate(-50%, 44px) scale(1);
+    transform: translate(-50%, 46px) scale(1);
   }
   .dz .logo.small {
-    transform: translate(-50%, 8px) scale(0.58);
+    transform: translate(-50%, 8px) scale(0.68);
   }
   .dz .stage {
     padding: 0 8px var(--sp) !important;
   }
   .dz .stage.w {
-    padding-top: 62px !important;
+    padding-top: 80px !important;
   }
   .dz .wide {
     display: none !important;
@@ -536,6 +536,10 @@ body {
     flex: 1 !important;
     width: 100% !important;
     min-height: 0 !important;
+  }
+  /* the box is round: keeps the heart and the button off its edge */
+  .dz .writeRow {
+    padding: 0 14px;
   }
   .dz .write .pill {
     padding: 0 20px;

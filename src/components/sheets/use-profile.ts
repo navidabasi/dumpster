@@ -13,12 +13,20 @@ export function useProfile() {
   const [name, setName] = useState(saved);
   const [avatar, setAvatar] = useState<AvatarChange>({ kind: "keep" });
   const [preview, setPreview] = useState<string | null>(null);
+  const [peep, setPeep] = useState("");
   const [trouble, setTrouble] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
   const photo = avatar.kind === "keep" ? savedPhoto : avatar.kind === "set" ? (preview ?? undefined) : undefined;
+
+  function put(file: File, drawn = "") {
+    setTrouble("");
+    setPeep(drawn);
+    setAvatar({ kind: "set", file });
+    setPreview(URL.createObjectURL(file));
+  }
 
   return {
     name,
@@ -35,12 +43,22 @@ export function useProfile() {
         setTrouble("photos can be JPG, PNG or WEBP, up to 5MB.");
         return;
       }
-      setTrouble("");
-      setAvatar({ kind: "set", file });
-      setPreview(URL.createObjectURL(file));
+      put(file);
+    },
+    peep,
+    /** A drawn face is saved like any photo. */
+    async pickPeep(drawn: string) {
+      try {
+        const answer = await fetch(`/peeps/${drawn}.webp`);
+        if (!answer.ok) throw new Error(String(answer.status));
+        put(new File([await answer.blob()], `${drawn}.webp`, { type: "image/webp" }), drawn);
+      } catch {
+        setTrouble("that face didn't load. try again.");
+      }
     },
     removePhoto() {
       setTrouble("");
+      setPeep("");
       setAvatar({ kind: "remove" });
       setPreview(null);
     },

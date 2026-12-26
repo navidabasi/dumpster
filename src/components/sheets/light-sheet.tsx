@@ -10,6 +10,7 @@ import { Icon } from "../icon";
 import { initialOf } from "../photos";
 import { useDialog } from "./dialog";
 import { FolderBody, folderTitle } from "./folder-body";
+import { Peeps } from "./peeps";
 import { Unfold } from "./unfold";
 import { useProfile } from "./use-profile";
 import { useSearch } from "./use-search";
@@ -165,6 +166,7 @@ function Profile() {
           <Key label="Remove your photo" icon="trash" className="bin show" disabled={busy} onClick={form.removePhoto} />
         ) : null}
       </div>
+      <Peeps chosen={form.peep} choose={form.pickPeep} busy={busy} />
       <form
         className="profileForm"
         onSubmit={(event) => {

@@ -1,17 +1,44 @@
+const PLAYED = "dumpster:lights-on";
+
+function played(): boolean {
+  try {
+    return sessionStorage.getItem(PLAYED) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function remember(): void {
+  try {
+    sessionStorage.setItem(PLAYED, "1");
+  } catch {
+    // storage is blocked: then it is once per page load
+  }
+}
+
 /**
- * The light being switched on, once each time the site opens. Browsers keep a page silent until
- * the first click or key press, so there it waits for that one.
+ * The light being switched on, once per session: refreshing or coming back in the same tab stays
+ * silent. Browsers keep a page silent until the first click or key press, so there it gets that
+ * one, and never another.
  */
 export function playStartup(): () => void {
+  if (played()) return () => {};
   const sound = new Audio("/sounds/startup.mp3");
   sound.volume = 0.75;
-  const play = () => sound.play().then(stop, () => {});
   const stop = () => {
-    window.removeEventListener("click", play, true);
-    window.removeEventListener("keydown", play, true);
+    window.removeEventListener("click", onFirst, true);
+    window.removeEventListener("keydown", onFirst, true);
   };
-  window.addEventListener("click", play, true);
-  window.addEventListener("keydown", play, true);
-  void play();
+  const done = () => {
+    stop();
+    remember();
+  };
+  const onFirst = () => {
+    done();
+    sound.play().catch(() => {});
+  };
+  window.addEventListener("click", onFirst, true);
+  window.addEventListener("keydown", onFirst, true);
+  sound.play().then(done, () => {});
   return stop;
 }

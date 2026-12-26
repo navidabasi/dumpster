@@ -71,6 +71,8 @@ npm run deploy
 They must be **build** variables. Ones set only for the running Worker arrive too late, and the site
 will say "this app isn't connected yet".
 
+`vercel.json` turns off Vercel's automatic deploys, so a push never replaces the old site there.
+
 **Your own domain:** add it to the Worker under Settings > Domains & Routes, then add the same domain
 to Firebase's authorized domains (step 3 above). Do that for the `workers.dev` address too if you use it.
 

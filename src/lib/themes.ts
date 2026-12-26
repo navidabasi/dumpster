@@ -12,6 +12,8 @@ export type Theme = {
   day: boolean;
   cls: string;
   bg: string;
+  /** The colour along the bottom edge on a phone. */
+  floor: string;
   ink: string;
   soft: string;
   out: string;
@@ -71,6 +73,7 @@ const DARK: Theme = {
   day: false,
   cls: "",
   bg: "#0f0913",
+  floor: "#5b3e3b",
   ink: "#fefef2",
   soft: "#e6d8cc",
   outSoft: "#d2c3bd",
@@ -117,6 +120,7 @@ const LIGHT: Theme = {
   page: true,
   cls: "orig",
   bg: "#0f0a10",
+  floor: "#0a080c",
   panel: "#1d1218",
   font: INTER,
   br: "12px",
@@ -135,6 +139,7 @@ const DAYLIGHT: Theme = {
   ink: "#2a1d27",
   soft: "#5f4c59",
   bg: "#d9cddc",
+  floor: "#ddc9ce",
   wash: "rgba(120,98,120,.18)",
   heart: "#d93a34",
 };
@@ -158,6 +163,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     ...DARK,
     cls: "lights",
     bg: "#2a2130",
+    floor: "#3a2332",
     soft: "#ffd9b0",
     outSoft: "#e6d3d4",
     btn: "#ffb678",
@@ -173,6 +179,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     heart: "#b8143c",
     cls: "waxy",
     bg: "#4b2b38",
+    floor: "#fecd8e",
     ink: "#2a1622",
     soft: "#4a2030",
     outSoft: "#ead6d6",
@@ -203,6 +210,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     heart: "#c4203f",
     cls: "land",
     bg: "#8ceacb",
+    floor: "#30182e",
     out: "#2a1622",
     ink: "#2a1622",
     soft: "#5d3329",

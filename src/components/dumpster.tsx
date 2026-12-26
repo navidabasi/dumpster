@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef } from "react";
 import { connection } from "@/data/config";
+import { keepFullHeight } from "@/lib/full-height";
 import { aimFor } from "@/lib/scenery";
 import { mount } from "@/lib/stage";
 import { playStartup } from "@/lib/startup-sound";
@@ -126,6 +127,7 @@ function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
     };
     return aimFor(scene, width, lightIsOn);
   });
+  const letShrink = keepFullHeight(root);
   const hush = getState().theme === DEFAULT_THEME ? playStartup() : undefined;
   scrollToSection(true);
 
@@ -158,6 +160,7 @@ function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
     root.removeEventListener("touchend", onTouchEnd);
     window.removeEventListener("keydown", onKeyDown);
     hush?.();
+    letShrink();
     rig.stage?.stop();
     rig.stage = null;
     rig.root = null;

@@ -6,8 +6,9 @@ import { getState, setState } from "./store";
 
 /** The page behind the app, which shows around the notch and while loading, takes the theme's colour too. */
 function paint(name: ThemeName): void {
-  const { bg } = THEMES[name];
+  const { bg, floor } = THEMES[name];
   document.documentElement.style.backgroundColor = bg;
+  document.documentElement.style.setProperty("--floor", floor);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 }
 

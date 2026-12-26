@@ -1,0 +1,27 @@
+/* eslint-disable @next/next/no-img-element -- small drawings that ship with the app */
+
+/** Drawn with Open Peeps by Pablo Stanley, https://www.openpeeps.com (CC0). The files are in public/peeps. */
+const PEEPS =
+  "afro bangs beanie bun beard hijab glasses long turban silver-bun twists bald curls pomp braids bob hat silver mohawk shades waves goatee sleepy bear".split(
+    " ",
+  );
+
+/** For anyone who would rather not use a photo of themselves. */
+export function Peeps({ chosen, choose, busy }: { chosen: string; choose: (name: string) => void; busy: boolean }) {
+  return (
+    <div className="peeps" role="group" aria-label="Or pick a drawn face">
+      {PEEPS.map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-label={`Drawn face: ${name.replace("-", " ")}`}
+          aria-pressed={chosen === name}
+          disabled={busy}
+          onClick={() => choose(name)}
+        >
+          <img src={`/peeps/${name}.webp`} alt="" width={256} height={256} />
+        </button>
+      ))}
+    </div>
+  );
+}

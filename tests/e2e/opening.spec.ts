@@ -36,7 +36,7 @@ for (const theme of ["in the light", "prints"])
     await expect(app.box).toHaveValue("hello");
   });
 
-test("the light switch sounds once when the site opens, and only in the default theme", async ({ app, page }) => {
+test("the light switch sounds once per session, and only in the default theme", async ({ app, page }) => {
   await page.addInitScript(() => {
     const heard: string[] = [];
     Object.assign(window, { heard });
@@ -59,7 +59,14 @@ test("the light switch sounds once when the site opens, and only in the default 
   await page.waitForTimeout(300);
   expect(await heard()).toBe(1);
 
+  await page.reload();
+  await app.box.click();
+  await app.box.click();
+  await page.waitForTimeout(300);
+  expect(await heard()).toBe(0); // same session
+
   await app.pickTheme("wax");
+  await page.evaluate(() => sessionStorage.clear()); // a new session
   await app.open();
   await app.box.click();
   await app.box.click();

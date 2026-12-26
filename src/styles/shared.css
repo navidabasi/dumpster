@@ -31,8 +31,13 @@
   flex: none;
   display: block;
 }
-.dz .key:hover {
-  background: color-mix(in srgb, currentColor 13%, transparent);
+@media (hover: hover) {
+  .dz .key:hover {
+    background: color-mix(in srgb, currentColor 13%, transparent);
+  }
+}
+.dz .heartKey[aria-pressed="true"] {
+  background: none;
 }
 .dz .key:active {
   scale: 0.9;

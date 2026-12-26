@@ -11,6 +11,10 @@ html {
 html[data-booting] body {
   visibility: hidden;
 }
+/* The strip an iPhone may leave under the page; see src/lib/full-height.ts. */
+html[data-short] {
+  background: var(--floor) !important;
+}
 html[data-booting] * {
   transition: none !important;
 }
@@ -57,9 +61,39 @@ html[data-booting] * {
 .dz .facePic {
   display: block;
   width: 100%;
-  height: 100%;
+  /* not height: 100%, which in a grid row means the photo's own height and made the circle an egg */
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: inherit;
+}
+/* the drawn ones, in the profile */
+.dz .peeps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+@container (min-width: 761px) {
+  .dz .peeps {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+.dz .peeps button {
+  padding: 0;
+  border-radius: 50%;
+  transition: scale 0.2s;
+}
+.dz .peeps button:active {
+  scale: 0.92;
+}
+.dz .peeps button[aria-pressed="true"] {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.dz .peeps img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
 }
 .dz .riseName {
   min-width: 0;

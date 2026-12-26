@@ -134,3 +134,89 @@ test("a card follows the finger: let go early and it stays, throw it down and it
   await expect.poll(() => row.evaluate((node) => node.scrollLeft)).toBeGreaterThan(before + 60);
   await expect(app.sheet).toBeVisible();
 });
+
+test("the logo stays clear of the writing box", async ({ app, page }) => {
+  await app.open();
+  for (const theme of ["spotlight", "lights on", "wax", "landfill"]) {
+    await app.pickTheme(theme);
+    await page.waitForTimeout(900);
+    const gap = await page.evaluate(() => {
+      const logo = document.querySelector(".logo")!;
+      // the letters hang a sixth of their size below the line
+      const letters = logo.getBoundingClientRect().bottom + parseFloat(getComputedStyle(logo).fontSize) / 6;
+      return document.querySelector(".blob.write")!.getBoundingClientRect().top - letters;
+    });
+    expect(gap, theme).toBeGreaterThan(8);
+  }
+});
+
+test("a liked heart has nothing behind it", async ({ app }) => {
+  await app.open();
+  const heart = app.page.locator(".heartKey").first();
+  await heart.tap();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await expect(heart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+test("faces are round: a tall photo is cropped, and a drawn one can be picked instead", async ({ app, page }) => {
+  await app.withDumps("mine");
+  const tall = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 700 });
+    canvas.getContext("2d")!.fillRect(0, 0, 300, 700);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const round = async (where: string) => {
+    const box = (await page.locator(where).locator("visible=true").first().boundingBox())!;
+    expect(Math.abs(box.width - box.height), where).toBeLessThan(1.5);
+  };
+  for (const theme of ["wax", "in the light"]) {
+    await app.pickTheme(theme);
+    await app.menu("profile");
+    await app.sheet.getByLabel("Change your photo").setInputFiles({
+      name: "tall.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(tall, "base64"),
+    });
+    await round(".faceRow .facePic");
+    await app.sheet.getByRole("button", { name: "save" }).click();
+    await expect(app.sheet).toHaveCount(0);
+    await page.getByRole("button", { name: "Menu", exact: true }).tap();
+    await expect(page.locator(".rise.open .riseFace .facePic")).toBeVisible();
+    await round(".rise.open .riseFace .facePic");
+    await page.keyboard.press("Escape");
+  }
+
+  await app.menu("profile");
+  const beanie = app.sheet.getByRole("button", { name: "Drawn face: beanie" });
+  await beanie.tap();
+  await expect(beanie).toHaveAttribute("aria-pressed", "true");
+  await app.sheet.getByRole("button", { name: "save" }).click();
+  await expect(app.sheet).toHaveCount(0);
+  expect((await app.stored()).files).toEqual([expect.stringMatching(/avatar.*\.webp$/)]);
+});
+
+test("from an iPhone's home screen the page takes back the strip under it", async ({ app, page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    Object.defineProperty(screen, "width", { get: () => innerWidth });
+    Object.defineProperty(screen, "height", { value: 844 });
+  });
+  await app.withDumps("one", "two", "three", "four", "five");
+  await app.menu("timeline");
+  await page.waitForTimeout(1500);
+  const short = page.locator("html[data-short]");
+  await expect(short).toHaveCount(0);
+  const scrolled = () => page.locator(".snapScroller").evaluate((node) => node.scrollTop);
+  expect(await scrolled()).toBeGreaterThan(100);
+
+  await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>(".dz")!;
+    new MutationObserver(() => (document.title += "!")).observe(root, { attributeFilter: ["style"] });
+  });
+  await page.setViewportSize({ width: 390, height: 782 }); // no phone here to measure again, so it stays short
+  await expect(short).toHaveCount(1);
+  await expect(page).toHaveTitle(/!/);
+  expect(await scrolled()).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(short).toHaveCount(0);
+});
