@@ -3,14 +3,14 @@
   "name": "dumpster",
   "compatibility_date": "2026-12-01",
   // The site is plain files that `npm run build` writes to ./out. The only server code is worker/,
-  // which keeps photos and faces in the R2 bucket.
+  // which keeps photos and faces in the R2 bucket
+  // and answers for addresses that are not a file.
   "main": "worker/index.ts",
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "dumpster-files" }],
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
     "run_worker_first": ["/files/*"],
-    "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "html_handling": "auto-trailing-slash"
   }
 }

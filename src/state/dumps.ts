@@ -4,6 +4,7 @@ import { type Dump, type DumpPatch, type Folder, MAX_BODY, MAX_FOLDER_NAME, type
 import { isIsoDay, today } from "@/lib/dates";
 import { newId } from "@/lib/id";
 import { plural } from "@/lib/text";
+import { THEMES } from "@/lib/themes";
 import {
   clearDraft,
   draftId,
@@ -15,11 +16,11 @@ import {
   savedElsewhere,
   setWaiting,
 } from "./draft";
-import { beforeMove, burst } from "./motion";
+import { burst } from "./motion";
 import { ask, go, say } from "./nav";
 import { showPhotoFrom } from "./photos";
 import { calm, rig } from "./rig";
-import { type DraftPhoto, folderName, getState, isPage, setState, shown } from "./store";
+import { type DraftPhoto, folderName, getState, setState, shown } from "./store";
 
 // ---- what the account sent us, plus what we changed and it has not confirmed yet
 
@@ -156,7 +157,6 @@ function remove(dumps: Dump[]): void {
   const { uid } = s.account;
   const ids = new Set(dumps.map((dump) => dump.id));
   const left = shown(s).filter((dump) => !ids.has(dump.id));
-  beforeMove(s, s.view, 1);
   ids.forEach((id) => deleted.add(id));
   setState({
     dumps: currentDumps(),
@@ -337,8 +337,7 @@ export async function dumpIt(): Promise<void> {
   const body = s.text.trim();
   if (s.phase === "melting") return;
   if (!body && !s.draft.length) {
-    if (isPage(s)) say("write something before you dump it.", 2600);
-    return;
+    return say("write something before you dump it.", 2600);
   }
   if (body.length > MAX_BODY) return say("that's too long for one dump. try it in two.");
   if (!s.account) {
@@ -349,13 +348,13 @@ export async function dumpIt(): Promise<void> {
 
   const { uid } = s.account;
   const still = calm();
-  const page = isPage(s);
+  const { theatre } = THEMES[s.theme];
   const land = s.theme === "landfill";
   const words = body || "just photos.";
   setState({ phase: "melting" });
-  if (!still && !land && !page) rig.stage?.drop(Math.max(36, Math.min(76, 28 + Math.sqrt(body.length) * 3.4)));
+  if (!still && !land && !theatre) rig.stage?.drop(Math.max(36, Math.min(76, 28 + Math.sqrt(body.length) * 3.4)));
   // a long upload must not leave the animation hanging in the air, so both have to be done
-  const animation = pause(still ? 0 : page ? 640 : land ? 420 : 1200);
+  const animation = pause(still ? 0 : theatre ? 640 : land ? 420 : 1200);
 
   let id = "";
   let draft: DraftPhoto[] = [];
@@ -397,7 +396,6 @@ export async function dumpIt(): Promise<void> {
 
   const now = getState();
   if (now.account?.uid !== uid) return; // signed out while it was on its way
-  beforeMove(now, now.view, 1);
   falling = null;
   const dumps = currentDumps();
   // show the photos we already have instead of fetching them back
@@ -416,7 +414,8 @@ export async function dumpIt(): Promise<void> {
     fresh: id,
     phase: "done",
     flip: now.flip + 1,
-    ...(page ? { view: "timeline", dir: 1 } : {}),
+    view: "timeline",
+    dir: 1,
   });
   if (land && !still) setTimeout(() => rig.stage?.thud(), 480);
   clearTimeout(idleTimer);

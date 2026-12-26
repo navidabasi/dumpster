@@ -132,19 +132,6 @@ body {
   font-size: 15px;
   font-weight: 600;
 }
-.land .lay::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: 1400px;
-  background: inherit;
-  pointer-events: none;
-}
-.land .rock {
-  height: 0;
-}
 .dz .jel {
   display: none;
 }
@@ -152,49 +139,8 @@ body {
   isolation: isolate;
 }
 .dz .said,
-.dz .nx,
 .dz .day0 {
   position: relative;
-}
-.dz .tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 94px);
-}
-.dz .tabs button {
-  position: relative;
-  height: 44px;
-  transition: color 0.3s;
-}
-.dz .ind {
-  position: absolute;
-  left: calc(var(--tab) * 33.3333%);
-  width: 33.3333%;
-  top: 2px;
-  height: 40px;
-  background: var(--indBg);
-  border-radius: var(--indR);
-  transition: left 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
-}
-.waxy .ind {
-  transition: none;
-}
-.dz .logo {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  top: 0;
-  font-size: 104px;
-  line-height: 1.25;
-  white-space: nowrap;
-  transform-origin: 50% 0;
-  transition: transform 0.75s cubic-bezier(0.4, 1.2, 0.4, 1);
-}
-.dz .logo.big {
-  transform: translate(-50%, 8px) scale(1);
-}
-.dz .logo.small {
-  transform: translate(-50%, 8px) scale(0.46);
 }
 .dz .tw {
   position: relative;
@@ -464,79 +410,10 @@ body {
   border-radius: 20px;
   padding: 10px 16px !important;
 }
-.orig [data-glow]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(
-    circle 420px at var(--gx, 50%) var(--gy, 50%),
-    rgba(255, 222, 184, 0.2),
-    rgba(255, 214, 170, 0.06) 55%,
-    transparent 75%
-  );
-}
 .dz .day0 {
   transition: scale 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 @container (max-width:760px) {
-  .dz .top > div {
-    gap: 4px !important;
-  }
-  .dz .top {
-    position: static !important;
-    padding: 10px 14px 0 !important;
-  }
-  .dz .tabs {
-    position: absolute;
-    z-index: 6;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    grid-template-columns: repeat(3, 1fr);
-    padding: 6px 14px 14px;
-    background: var(--bar);
-    color: var(--navN);
-  }
-  .dz .tabs button {
-    color: inherit !important;
-  }
-  .dz .ind {
-    left: calc(14px + var(--tab) * (100% - 28px) / 3);
-    width: calc((100% - 28px) / 3);
-    top: 8px;
-    background: var(--indN) !important;
-    border-radius: 20px !important;
-    rotate: none !important;
-  }
-  .dz .logo {
-    font-size: 66px;
-  }
-  .dz .logo.big {
-    transform: translate(-50%, 46px) scale(1);
-  }
-  .dz .logo.small {
-    transform: translate(-50%, 8px) scale(0.68);
-  }
-  .dz .stage {
-    padding: 0 8px var(--sp) !important;
-  }
-  .dz .stage.w {
-    padding-top: 80px !important;
-  }
-  .dz .wide {
-    display: none !important;
-  }
-  .dz .blob {
-    padding: 66px 36px 40px !important;
-  }
-  .dz .write {
-    flex: 1 !important;
-    width: 100% !important;
-    min-height: 0 !important;
-  }
   /* the box is round: keeps the heart and the button off its edge */
   .dz .writeRow {
     padding: 0 14px;
@@ -545,30 +422,12 @@ body {
     padding: 0 20px;
     min-width: 0 !important;
   }
-  .dz .tl {
-    gap: 0 !important;
-    width: 100% !important;
-  }
-  .dz .tl .blob {
-    padding: 56px 36px 26px !important;
-    min-height: 330px !important;
-  }
-  .dz .nx {
-    padding: 2px 36px !important;
-    width: 100% !important;
-    min-height: 0 !important;
-  }
-  .dz .nx .cut {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .dz .cd {
-    margin-left: 60px !important;
+  .dz .wide {
+    display: none !important;
   }
   .dz .mo {
     flex-direction: column !important;
-    padding: 0 14px 92px !important;
+    padding: 0 14px 76px !important;
     gap: 8px !important;
     flex-wrap: nowrap !important;
   }
@@ -598,25 +457,10 @@ body {
     gap: 4px !important;
     --cs: 0.48 !important;
   }
-  .dz .lrow {
-    grid-template-columns: 72px minmax(0, 1fr) !important;
-    padding: 0 18px 24px !important;
-    height: 88px !important;
-  }
-  .dz .dug {
-    padding: 20px 20px 30px !important;
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
   .dz .sun {
     width: 190px !important;
     height: 190px !important;
     right: -50px !important;
-  }
-  .dz .pool {
-    display: none !important;
-  }
-  .dz .layers {
-    padding-bottom: 64px !important;
   }
   .dz .vstage,
   .dz .vdock {
@@ -663,12 +507,6 @@ body {
   }
   .dz .vcard img {
     max-height: calc(var(--H) - 330px);
-  }
-  .land .write {
-    padding: 52px 36px 34px !important;
-  }
-  .k3 {
-    display: none;
   }
 }
 .dz .hrt path {
@@ -739,18 +577,6 @@ body {
   box-sizing: border-box;
 }
 @container (max-width:760px) {
-  .dz.sifted .stage {
-    padding-top: 46px !important;
-  }
-  .dz.sifted .layers {
-    margin-top: 58px !important;
-  }
-  .dz.sifted:is(.spot, .lights, .waxy) .tl .blob {
-    padding: 32px 36px 14px !important;
-  }
-  .dz.sifted:is(.spot, .lights) .cd {
-    height: 14px !important;
-  }
   .dz .dayHeart {
     scale: 0.72;
     right: 1% !important;

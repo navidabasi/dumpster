@@ -12,7 +12,7 @@ import { useDialog } from "./sheets/dialog";
 /** The sign-up page: one small column in the light. Always in the default theme, whatever is behind it. */
 export function Gate({ mode }: { mode: "up" | "in" }) {
   const ref = useDialog<HTMLElement>();
-  const { page, day } = THEMES[useApp((s) => s.theme)];
+  const { theatre, day } = THEMES[useApp((s) => s.theme)];
   const gone = useApp((s) => s.gone);
   const hello = useApp((s) => s.hello !== null);
   const writing = useApp((s) => s.text.trim() !== "" || s.draft.length > 0);
@@ -25,7 +25,7 @@ export function Gate({ mode }: { mode: "up" | "in" }) {
       aria-modal="true"
       aria-label={mode === "up" ? "sign up" : "sign in"}
     >
-      {page ? null : (
+      {theatre ? null : (
         <div className="gateRoom" aria-hidden="true">
           <div className="lavaBackdrop" />
           <div className="texture" />

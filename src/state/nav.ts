@@ -1,7 +1,7 @@
 import { isoDay } from "@/lib/dates";
 import { afterMove, beforeMove } from "./motion";
 import { calm, find, frame, rig } from "./rig";
-import { type Ask, getState, isPage, setState, shown, type State, type View } from "./store";
+import { type Ask, getState, setState, shown, type State, type View } from "./store";
 import { donePicking } from "./theme";
 
 const ORDER: Record<View, number> = { write: 0, timeline: 1, month: 2 };
@@ -16,7 +16,7 @@ export function go(change: Partial<State>): void {
   setState({ flip: s.flip + 1, edit: null, dir, ...change });
 }
 
-// ---- the default theme's long page
+// ---- the page: the composer, and every dump below it
 
 let arriving: ReturnType<typeof setTimeout> | undefined;
 let checking: ReturnType<typeof setInterval> | undefined;
@@ -40,13 +40,14 @@ const FAR = 14;
 export function scrollToSection(jump: boolean, section?: number): void {
   const s = getState();
   const page = find("[data-scroll]");
-  if (!page || !isPage(s)) return;
+  if (!page) return;
   const all = page.querySelectorAll<HTMLElement>("[data-secn]");
   const want = section ?? (s.view === "timeline" ? s.i + 1 : 0);
   const node = all[Math.max(0, Math.min(all.length - 1, want))];
   if (!node) return;
 
-  const goal = () => Math.min(page.scrollHeight - page.clientHeight, Math.max(0, node.offsetTop - 58));
+  const rest = parseFloat(getComputedStyle(page).scrollPaddingTop) || 0;
+  const goal = () => Math.min(page.scrollHeight - page.clientHeight, Math.max(0, node.offsetTop - rest));
   const go = (top: number, behavior: ScrollBehavior) => page.scrollTo({ top, behavior });
   const far = goal() - page.scrollTop;
   if (jump || calm()) {
@@ -79,7 +80,7 @@ export function lightIsOn(card: number): void {
   clearTimeout(arriving);
   arriving = setTimeout(() => {
     const s = getState();
-    if (!isPage(s) || s.view === "month" || s.photo !== null) return;
+    if (s.view === "month" || s.photo !== null) return;
     const view = section ? "timeline" : "write";
     const i = section ? Math.min(section - 1, Math.max(0, shown(s).length - 1)) : s.i;
     if (s.view !== view || s.i !== i) setState({ view, i });
@@ -87,8 +88,8 @@ export function lightIsOn(card: number): void {
 }
 
 /** Long words scroll in their own box first; only at its end does the page move on. */
-function scrollsInside(target: EventTarget | null, by: number): boolean {
-  const box = target instanceof Element ? target.closest("textarea, .curBody, .dugBody") : null;
+function scrollsInside(target: Element, by: number): boolean {
+  const box = target.closest("textarea");
   if (!box || box.scrollHeight <= box.clientHeight + 1) return false;
   return by > 0 ? box.scrollTop + box.clientHeight < box.scrollHeight - 1 : box.scrollTop > 0;
 }
@@ -100,7 +101,7 @@ export function onPageWheel(event: WheelEvent): void {
   const s = getState();
   const target = event.target as Element;
   const page = find("[data-scroll]");
-  if (!page || !isPage(s) || s.sheet || s.gate || s.pop || s.view === "month" || event.ctrlKey) return;
+  if (!page || s.sheet || s.gate || s.pop || s.view === "month" || event.ctrlKey) return;
   if (!target.closest("[data-scroll]")) return;
   const lit = page.querySelector<HTMLElement>('[data-on="1"]');
   // a dump taller than the window scrolls like any other page
@@ -117,60 +118,21 @@ export function onPageWheel(event: WheelEvent): void {
   turnPage(by);
 }
 
-const onOneDump = (s: State): boolean =>
-  !isPage(s) && s.view === "timeline" && !s.sheet && !s.gate && !s.pop && s.photo === null && !s.edit;
-
-/** The same in the other themes, where the timeline shows one dump at a time. */
-export function onTimelineWheel({ target, deltaY }: WheelEvent): void {
-  const time = Date.now();
-  if (!onOneDump(getState()) || time < wheel.until || scrollsInside(target, deltaY)) return;
-  wheel.sum += deltaY;
-  if (Math.abs(wheel.sum) <= 60) return;
-  move(wheel.sum > 0 ? 1 : -1);
-  wheel.sum = 0;
-  wheel.until = time + 650;
-}
-
-let finger: { x: number; y: number; inside: boolean } | null = null;
-
-export function onTouchStart({ touches, target }: TouchEvent): void {
-  if (target instanceof Element && target.closest(".rise")) return; // dragging a card, not the timeline
-  const [touch] = touches;
-  const inside = scrollsInside(target, 1) || scrollsInside(target, -1);
-  finger = touches.length === 1 ? { x: touch.clientX, y: touch.clientY, inside } : null;
-}
-
-/** On a phone, swiping up or down goes to the next or previous dump. */
-export function onTouchEnd({ changedTouches }: TouchEvent): void {
-  const start = finger;
-  finger = null;
-  if (!start || start.inside || !onOneDump(getState())) return;
-  const dx = changedTouches[0].clientX - start.x;
-  const dy = changedTouches[0].clientY - start.y;
-  if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) move(dy < 0 ? 1 : -1);
-}
-
 // ---- after every change
 
-const last: { theme: State["theme"] | null; page: boolean; flip: number; view: View } = {
-  theme: null,
-  page: false,
-  flip: 0,
-  view: "write",
-};
+const last: { theme: State["theme"] | null; flip: number; view: View } = { theme: null, flip: 0, view: "write" };
 
 /** Runs after React has put a new state on the page. */
 export function settle(s: State): void {
   const moved = s.flip !== last.flip;
   const from = last.view;
-  if (isPage(s) && s.view !== "month") {
-    // coming from another theme; the very first time, the page starts at the top by itself
-    if (last.theme && !last.page) requestAnimationFrame(() => scrollToSection(true));
-    else if (moved) requestAnimationFrame(() => scrollToSection(from === "month"));
+  // the very first time, the page starts at the top by itself
+  const dressed = last.theme !== null && last.theme !== s.theme;
+  if (s.view !== "month" && (dressed || moved)) {
+    requestAnimationFrame(() => scrollToSection(dressed || from === "month"));
   }
-  if (moved && last.theme === s.theme) afterMove(s, from);
+  if (moved && !dressed) afterMove(s, from);
   last.theme = s.theme;
-  last.page = isPage(s);
   last.flip = s.flip;
   last.view = s.view;
   rig.stage?.touch();
@@ -182,16 +144,20 @@ const CALM_PLACE = { pop: null, selecting: false, chosen: {} } satisfies Partial
 
 export function goWrite(): void {
   go({ view: "write", ...CALM_PLACE });
-  if (isPage(getState())) scrollToSection(false, 0);
 }
 
 export function goTimeline(): void {
   const s = getState();
-  const stay = !s.sift && (!isPage(s) || rig.section > 0);
-  go({ view: "timeline", sift: null, i: stay ? s.i : 0, ...CALM_PLACE });
+  go({ view: "timeline", sift: null, i: !s.sift && rig.section ? s.i : 0, ...CALM_PLACE });
 }
 
-/** Out of the default theme's calendar, back to wherever the page was. */
+/** The tab: keeps the filter, and goes back up to the newest dump when you are already there. */
+export function tapTimeline(): void {
+  const s = getState();
+  go({ view: "timeline", i: s.view === "month" && rig.section ? s.i : 0, ...CALM_PLACE });
+}
+
+/** Out of the theatre's calendar, back to wherever the page was. */
 export function leaveCalendar(): void {
   if (getState().sift || rig.section) goTimeline();
   else go({ view: "write", ...CALM_PLACE });
@@ -230,13 +196,6 @@ export function showSift(sift: string | null): void {
   });
 }
 
-export function move(by: number): void {
-  const s = getState();
-  const next = s.i + by;
-  if (next < 0) go({ view: "write" });
-  else if (next < shown(s).length) go({ i: next });
-}
-
 // ---- dialogs
 
 export const ask = (question: Ask): void => setState({ sheet: "confirm", ask: question });
@@ -260,7 +219,7 @@ export function say(notice: string, ms = 5000): void {
 
 // ---- the photo viewer
 
-export function openPhoto(k: number, from: Element | null): void {
+export function openPhoto(dump: number, photo: number, from: Element | null): void {
   let fly: State["from"] = null;
   const { root } = rig;
   if (from && root) {
@@ -275,7 +234,7 @@ export function openPhoto(k: number, from: Element | null): void {
       scale: Number((at.width / zoom / Math.min(width * (phone ? 0.86 : 0.6), (height - 250) * 1.2)).toFixed(3)),
     };
   }
-  setState({ photo: k, from: fly, zoomed: false, leaving: false });
+  setState({ i: dump, photo, from: fly, zoomed: false, leaving: false });
   setTimeout(() => find(".vclose")?.focus({ preventScroll: true }), 60);
 }
 

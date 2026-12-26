@@ -15,6 +15,17 @@ html[data-booting] body {
 html[data-short] {
   background: var(--floor) !important;
 }
+/* On an iPhone's home screen it is the height of these two that brings the lost strip back: a page
+   taller than the shortened window makes the phone give it all of its room again. */
+html[data-home],
+html[data-home] body {
+  height: 100vh;
+}
+/* only the parts inside scroll, so the phone must not pull the whole app up and down */
+html,
+body {
+  overscroll-behavior: none;
+}
 html[data-booting] * {
   transition: none !important;
 }
@@ -30,12 +41,12 @@ html[data-booting] * {
   color: var(--out);
   transition: background 0.6s;
 }
+/* its height and place come from src/lib/stage.js */
 .dz .stageCanvas {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   width: 100%;
-  height: 100%;
-  transition: opacity 0.6s;
 }
 .dz [tabindex="-1"] {
   outline: none;
@@ -69,12 +80,25 @@ html[data-booting] * {
 /* the drawn ones, in the profile */
 .dz .peeps {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
+  /* four rows, and the rest is to the side */
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 60px) / 6.5);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* room for the ring around the chosen one */
+  margin: -6px;
+  padding: 6px;
 }
 @container (min-width: 761px) {
+  /* a mouse wheel goes down */
   .dz .peeps {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template: none / repeat(8, minmax(0, 1fr));
+    grid-auto-flow: row;
+    max-height: 236px;
+    scrollbar-width: thin;
   }
 }
 .dz .peeps button {
@@ -174,6 +198,109 @@ html[data-booting] * {
 .dz .gateSwap + .gateSwap {
   margin-top: -8px;
 }
+/* ---- the three views: in the header, or along the bottom edge of a phone */
+.dz .tabs {
+  position: absolute;
+  z-index: 19;
+  top: calc(14px + var(--sat));
+  display: grid;
+  grid-template-columns: repeat(3, 94px);
+  font-size: 17px;
+  font-weight: 700;
+}
+.dz .glowShell .tabs {
+  left: 92px;
+  top: calc(21px + var(--sat));
+}
+.dz .glowShell:has(.signUpB) .tabs {
+  left: 122px;
+}
+.dz .o .tabs {
+  right: 112px;
+  top: calc(5px + var(--sat));
+  grid-template-columns: repeat(3, 76px);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navN);
+}
+.dz .tabs button {
+  position: relative;
+  height: 44px;
+  transition: color 0.3s;
+}
+.dz .tabs [aria-pressed="true"] {
+  color: var(--tabOn);
+}
+.dz .ind {
+  position: absolute;
+  left: calc(var(--tab) * 33.3333%);
+  width: 33.3333%;
+  top: 2px;
+  height: 40px;
+  background: var(--indBg);
+  border-radius: var(--indR);
+  transition: left 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+@container (max-width: 760px) {
+  .dz .shell .tabs {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 6px 14px calc(14px + var(--sab));
+    background: var(--bar);
+    color: var(--navN);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .dz .shell .tabs button {
+    color: inherit;
+  }
+  .dz .shell .ind {
+    left: calc(14px + var(--tab) * (100% - 28px) / 3);
+    width: calc((100% - 28px) / 3);
+    top: 8px;
+    background: var(--indN);
+    border-radius: 20px;
+  }
+  .dz .o .tabs {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .dz .o .tabs::before {
+    content: "";
+    position: absolute;
+    inset: -34px 0 0;
+    background: linear-gradient(transparent, var(--floorT) 46%);
+    pointer-events: none;
+  }
+  /* a hill of the theme's own wax to stand on */
+  .dz:is(.spot, .lights, .waxy) .tabs::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -14px;
+    width: max(150%, 860px);
+    height: 320px;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: var(--hill);
+  }
+  .dz .tabs {
+    overflow: visible;
+  }
+}
+.spot {
+  --hill: linear-gradient(#4a3539, #5c3f3d 60px);
+}
+.lights {
+  --hill: linear-gradient(#2c1e2e, #3a2332 60px);
+}
+.waxy {
+  --hill: linear-gradient(#f0a07c, #ffce93 60px);
+}
+
 /* ---- one short message at the bottom */
 .dz .toastAt {
   position: absolute;
@@ -182,7 +309,9 @@ html[data-booting] * {
   right: 16px;
   bottom: calc(28px + var(--sab));
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
 }
 .dz .toast {
@@ -197,6 +326,29 @@ html[data-booting] * {
   line-height: 1.4;
   text-align: center;
   animation: dzin1 0.35s ease-out;
+}
+
+.dz .toast.update {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px 8px 18px;
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--pInk);
+  box-shadow: 0 10px 34px rgba(10, 4, 10, 0.34);
+  pointer-events: auto;
+}
+.dz .update .refresh {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--pInk);
+  color: var(--panel);
+  font-weight: 700;
+}
+.dz .update .key {
+  margin: 0 0 0 -8px;
 }
 
 /* ---- built without keys */
@@ -231,34 +383,6 @@ html[data-booting] * {
   opacity: 0.8;
 }
 
-/* ---- a long dump in spotlight, lights on, wax and landfill scrolls inside its shape.
-   --room is what everything around the words needs. */
-.dz :is(.curBody, .dugBody) {
-  --room: 500px;
-  max-height: max(130px, calc(var(--H) - var(--room) - var(--sat) - var(--sab)));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, currentColor 40%, transparent) transparent;
-}
-.dz :is(.curBody, .dugBody):has(+ .deal) {
-  --room: 700px;
-}
-.dz .dugBody {
-  --room: 420px;
-}
-.dz .dugBody:has(+ .deal) {
-  --room: 640px;
-}
-@container (max-width: 760px) {
-  .dz :is(.curBody, .dugBody) {
-    --room: 500px;
-  }
-  .dz :is(.curBody, .dugBody):has(+ .deal) {
-    --room: 640px;
-  }
-}
-
 /* ---- the profile dialog of the default theme: its labels, face and button were cream on cream */
 .o .modalCard .fieldLabel {
   color: rgba(47, 39, 43, 0.74);
@@ -272,9 +396,6 @@ html[data-booting] * {
 }
 
 /* ---- the notch and the home bar (the default theme's header and page have theirs in light.css) */
-.dz .glowShell {
-  inset: var(--sat) 0 var(--sab);
-}
 .dz :is(.gateX, .vclose, .vbin, .sift) {
   margin-top: var(--sat);
 }
@@ -288,12 +409,11 @@ html[data-booting] * {
   bottom: var(--sab);
 }
 @container (max-width: 760px) {
-  .dz .tabs {
-    /* the bar's colour goes on under the home bar */
-    box-shadow: 0 var(--sab) 0 var(--bar);
+  .dz .o .calScroll {
+    padding-bottom: 84px;
   }
   /* messages stay clear of the tabs */
-  .dz:not(.orig) .toastAt {
+  .dz .toastAt {
     bottom: calc(86px + var(--sab));
   }
 }

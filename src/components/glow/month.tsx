@@ -10,7 +10,7 @@ import { Heart, Key } from "../buttons";
 import { Icon } from "../icon";
 import { toggleSelecting } from "../light/calendar";
 import { Pic } from "../photos";
-import { useSwap } from "./timeline";
+import { useSwap } from "./entry";
 import { Jelly } from "./write";
 
 const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -76,7 +76,6 @@ export function GlowMonth({ theme }: { theme: Theme }) {
           </div>
         </div>
         <div
-          data-glow="1"
           data-lift="1"
           data-body={hidden ? undefined : theme.wax}
           data-key="main"

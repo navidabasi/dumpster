@@ -10,18 +10,9 @@ import { DEFAULT_THEME, type Theme, THEMES } from "@/lib/themes";
 import { start } from "@/state/account";
 import { onKey } from "@/state/keys";
 import { restoreTheme } from "@/state/theme";
-import {
-  letGo,
-  lightIsOn,
-  onPageWheel,
-  onTimelineWheel,
-  onTouchEnd,
-  onTouchStart,
-  scrollToSection,
-  settle,
-} from "@/state/nav";
+import { letGo, lightIsOn, onPageWheel, scrollToSection, settle } from "@/state/nav";
 import { rig } from "@/state/rig";
-import { getState, isPage, setState, shown, useApp } from "@/state/store";
+import { getState, setState, shown, useApp } from "@/state/store";
 import { Gate } from "./gate";
 import { GlowTheme } from "./glow/glow-theme";
 import { Sky } from "./glow/sky";
@@ -31,6 +22,7 @@ import { GlowSheet } from "./sheets/glow-sheet";
 import { LightSheet } from "./sheets/light-sheet";
 import { Sift } from "./sift";
 import { ThemeCard } from "./theme-card";
+import { Update } from "./update";
 import { Viewer } from "./viewer";
 
 const varsOf = (theme: Theme, tab: number, dir: number): CSSProperties =>
@@ -47,10 +39,10 @@ const varsOf = (theme: Theme, tab: number, dir: number): CSSProperties =>
     "--pSoft": theme.pSoft,
     "--navN": theme.navN,
     "--bar": theme.bar,
-    "--sp": theme.sp,
     "--tab": tab,
     "--indBg": theme.indBg,
     "--indR": theme.indR,
+    "--tabOn": theme.tabOn,
     "--indN": theme.indN,
     "--hand": theme.hand,
     "--heart": theme.heart,
@@ -58,6 +50,8 @@ const varsOf = (theme: Theme, tab: number, dir: number): CSSProperties =>
     "--fw": theme.fw,
     "--ls": theme.ls,
     "--lead": theme.lh,
+    "--bg": theme.bg,
+    "--floorT": theme.floor,
     background: theme.bg,
     fontFamily: theme.font,
   }) as CSSProperties;
@@ -66,11 +60,9 @@ const TAB = { write: 0, timeline: 1, month: 2 };
 
 export function Dumpster() {
   const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
   const name = useApp((s) => s.theme);
   const view = useApp((s) => s.view);
   const dir = useApp((s) => s.dir);
-  const some = useApp((s) => s.dumps.length > 0);
   const sheet = useApp((s) => s.sheet);
   const gate = useApp((s) => s.gate);
   const gone = useApp((s) => s.gone);
@@ -83,25 +75,17 @@ export function Dumpster() {
   useLayoutEffect(restoreTheme, []);
   useEffect(start, []);
   useEffect(() => {
-    if (!root.current || !canvas.current) return;
-    return run(root.current, canvas.current);
+    if (root.current) return run(root.current);
   }, []);
 
-  const classes = [
-    "dz",
-    theme.cls,
-    theme.day ? "day" : "",
-    view === "timeline" && some ? "sifted" : "",
-  ];
   return (
-    <div ref={root} className={classes.filter(Boolean).join(" ")} style={varsOf(theme, TAB[view], dir)}>
-      <canvas ref={canvas} aria-hidden="true" className="stageCanvas" style={{ opacity: theme.lamp }} />
-      {name === "landfill" && (view === "write" || viewing) ? <Sky /> : null}
-      {theme.page ? <LightTheme theme={theme} away={away} /> : <GlowTheme theme={theme} away={away} />}
+    <div ref={root} className={`dz ${theme.cls}${theme.day ? " day" : ""}`} style={varsOf(theme, TAB[view], dir)}>
+      {name === "landfill" && viewing ? <Sky /> : null}
+      {theme.theatre ? <LightTheme theme={theme} away={away} /> : <GlowTheme theme={theme} away={away} />}
       <Sift />
       <div className="ghosts" aria-hidden="true" />
       <div className="fx" aria-hidden="true" />
-      {sheet && sheet !== "looks" ? theme.page ? <LightSheet sheet={sheet} /> : <GlowSheet sheet={sheet} /> : null}
+      {sheet && sheet !== "looks" ? theme.theatre ? <LightSheet sheet={sheet} /> : <GlowSheet sheet={sheet} /> : null}
       <MenuCard />
       <ThemeCard />
       {gate ? <Gate mode={gate} /> : null}
@@ -114,14 +98,13 @@ export function Dumpster() {
 }
 
 /** Starts the motion engine and the listeners that belong to the whole page. */
-function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
+function run(root: HTMLElement): () => void {
   rig.root = root;
-  rig.stage = mount(root, canvas, (width) => {
+  rig.stage = mount(root, (width) => {
     const s = getState();
     const scene = {
       theme: s.theme,
       month: s.view === "month",
-      writing: s.view === "write",
       viewing: s.photo !== null,
       gate: s.gate !== null,
     };
@@ -139,8 +122,7 @@ function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
   };
   const onWheel = (event: WheelEvent) => {
     touched = true;
-    if (isPage(getState())) onPageWheel(event);
-    else onTimelineWheel(event);
+    onPageWheel(event);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     touched = true;
@@ -148,16 +130,12 @@ function run(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
   };
   root.addEventListener("pointerdown", onPointer);
   root.addEventListener("wheel", onWheel, { passive: false });
-  root.addEventListener("touchstart", onTouchStart, { passive: true });
-  root.addEventListener("touchend", onTouchEnd, { passive: true });
   window.addEventListener("keydown", onKeyDown);
   void document.fonts.ready.then(() => touched || scrollToSection(true));
 
   return () => {
     root.removeEventListener("pointerdown", onPointer);
     root.removeEventListener("wheel", onWheel);
-    root.removeEventListener("touchstart", onTouchStart);
-    root.removeEventListener("touchend", onTouchEnd);
     window.removeEventListener("keydown", onKeyDown);
     hush?.();
     letShrink();
@@ -174,12 +152,15 @@ function Settle() {
   return null;
 }
 
-/** One short message at the bottom. While writing in the default theme it shows under the composer instead. */
+/** One short message at the bottom. While writing in the theatre it shows under the composer instead. */
 function Notice() {
-  const notice = useApp((s) => (isPage(s) && s.view === "write" && !s.gate && s.photo === null ? "" : s.notice));
+  const notice = useApp((s) =>
+    THEMES[s.theme].theatre && s.view === "write" && !s.gate && s.photo === null ? "" : s.notice,
+  );
   return (
     <div className="toastAt" role="status">
       {notice ? <p className="toast">{notice}</p> : null}
+      <Update />
     </div>
   );
 }

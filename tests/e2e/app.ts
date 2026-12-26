@@ -27,8 +27,9 @@ export class App {
 
   readonly box = this.page.getByLabel("what's on your mind?");
   readonly gate = this.page.getByRole("dialog", { name: /sign (up|in)/ });
-  /** The dump in the light, in the default theme. */
-  readonly lit = this.page.locator('[data-on="1"] .timelineCard');
+  /** The dump in the light. */
+  readonly lit = this.page.locator('[data-on="1"] :is(.timelineCard, .blob:not(.write), .dug)');
+  readonly tabs = this.page.getByRole("navigation", { name: "Views" });
   readonly sheet = this.page.getByRole("dialog");
   readonly filters = this.page.getByRole("navigation", { name: "Show in the timeline" });
 

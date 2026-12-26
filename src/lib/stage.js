@@ -3,7 +3,7 @@
    wax and lava are drawn on the graphics chip; page elements only ever get cheap transforms. */
 const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 const FS = `precision highp float;
-uniform vec2 uS;uniform float uK,uShine,uSoft,uBA,uBG,uTime;uniform int uN,uM;uniform vec4 uB[26],uL[8],uF,uT,uR;uniform vec2 uQ[26],uV;
+uniform vec2 uS;uniform float uPad,uK,uShine,uSoft,uBA,uBG,uTime;uniform int uN,uM;uniform vec4 uB[26],uL[8],uF,uT,uR;uniform vec2 uQ[26],uV;
 uniform vec3 cTop,cBot,fH,fM,fC,fR,cG,bH,bM,bC,bR;uniform float uFocus,uSm;uniform vec4 uSp;
 float st(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
 vec3 wax(vec3 hot,vec3 mid,vec3 cool,vec3 rim,float shine,float v,vec3 n){
@@ -13,7 +13,7 @@ vec3 wax(vec3 hot,vec3 mid,vec3 cool,vec3 rim,float shine,float v,vec3 n){
  float p=max(-n.x*.5-n.y*.55+n.z*.66,0.);c+=(vec3(1.,.98,.94)-c)*pow(p,26.)*.3;return c;}
 float slope(float d,float r){float t=clamp(-d/r,0.,1.);return min(.8*(1.-t)/sqrt(max(2.*t-t*t,.012)),5.);}
 void main(){
- vec2 P=vec2(gl_FragCoord.x*uK,uS.y-gl_FragCoord.y*uK),mv=P-uT.xy;float mr=dot(mv,mv),v=P.y/uS.y;
+ vec2 P=vec2(gl_FragCoord.x*uK,uS.y-gl_FragCoord.y*uK-uPad),mv=P-uT.xy;float mr=dot(mv,mv),v=clamp(P.y/(uS.y-2.*uPad),0.,1.);
  vec2 p=P-uV*exp(-mr/12800.)*uT.z;
  vec3 c=mix(cTop,cBot,v*v);float foc=exp(-mr/52000.)*uT.z*uFocus;
  if(uBA>.01){float d=1e4;vec2 g=vec2(0.);float r=190.;
@@ -35,7 +35,7 @@ void main(){
   vec3 n=normalize(vec3(sl,1.));c=mix(c,wax(fH,fM,fC,fR,uShine,v,n),st(aa,-aa,dd));}
  float z=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(c+(z-.5)*.016,1.);}`;
 const U =
-  "uS uK uShine uSoft uBA uBG uN uM uB uL uF uT uR uQ uV cTop cBot fH fM fC fR cG bH bM bC bR uFocus uSm uSp".split(
+  "uS uPad uK uShine uSoft uBA uBG uN uM uB uL uF uT uR uQ uV cTop cBot fH fM fC fR cG bH bM bC bR uFocus uSm uSp".split(
     " ",
   );
 function gpu(cv) {
@@ -86,6 +86,9 @@ function gpu(cv) {
   cv.addEventListener("webglcontextrestored", init);
   return G;
 }
+/* the canvas rides inside the page it is drawn for, so shapes and words scroll as one. it is this much taller
+   than the window at both ends, for the moment between a finger moving the page and the next drawing. */
+const PAD = 240;
 const V3 = (c) => [c[0] / 255, c[1] / 255, c[2] / 255],
   B26 = new Float32Array(104),
   Q26 = new Float32Array(52),
@@ -93,8 +96,9 @@ const V3 = (c) => [c[0] / 255, c[1] / 255, c[2] / 255],
 function draw(G, cv, W, H, q, L, B, back, T, V, R, S) {
   const gl = G.gl,
     u = G.L,
+    tall = H + 2 * PAD,
     w = Math.max(2, Math.round(W * q)),
-    h = Math.max(2, Math.round(H * q));
+    h = Math.max(2, Math.round(tall * q));
   if (cv.width !== w || cv.height !== h) {
     cv.width = w;
     cv.height = h;
@@ -112,7 +116,8 @@ function draw(G, cv, W, H, q, L, B, back, T, V, R, S) {
   const f = L.front,
     b = L.back,
     c = (k, x) => gl.uniform3fv(u[k], V3(x));
-  gl.uniform2f(u.uS, W, H);
+  gl.uniform2f(u.uS, W, tall);
+  gl.uniform1f(u.uPad, PAD);
   gl.uniform1f(u.uK, W / w);
   gl.uniform1f(u.uShine, f.shine);
   gl.uniform1f(u.uSoft, b.edge);
@@ -153,7 +158,9 @@ const melt = (c, t, k) => {
   return t;
 };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-function mount(root, cv, look) {
+function mount(root, look) {
+  const cv = document.createElement("canvas");
+  cv.className = "stageCanvas";
   const rm = matchMedia("(prefers-reduced-motion: reduce)");
   let W = 0,
     H = 0,
@@ -170,7 +177,7 @@ function mount(root, cv, look) {
     kick = 0,
     typed = 9,
     drop = null,
-    swell = 0,
+    rolled = -1,
     rip = [0, 0, 9, 0],
     lastDraw = 0,
     T0 = performance.now();
@@ -190,7 +197,6 @@ function mount(root, cv, look) {
     spotSet = "",
     els = {},
     down0 = 0,
-    glow = [],
     sp = null,
     tl = null,
     born = false;
@@ -212,6 +218,9 @@ function mount(root, cv, look) {
     dirty = false;
     W = root.offsetWidth;
     H = root.offsetHeight;
+    const scr = one("[data-scroll]"),
+      wall = one("[data-wall]");
+    if (wall && cv.parentNode !== wall) wall.append(cv);
     const live = new Set();
     all("[data-body]").forEach((e, i) => {
       const id = e.dataset.key || "b" + i,
@@ -219,7 +228,13 @@ function mount(root, cv, look) {
       if (!b[2]) return;
       live.add(id);
       let m = body.get(id);
-      const lift = e.closest("[data-lift]");
+      const lift = e.closest("[data-lift]"),
+        own = e.closest("[data-secn]"),
+        base = own ? off(own)[1] - own.offsetHeight / 2 : 0,
+        // a taller shape gets squarer shoulders, so its first and last lines stay inside
+        p0 = +e.dataset.body || 2;
+      let p = p0;
+      if (p0 > 2.6) while (Math.pow(Math.max(0, 1 - 56 / b[3]), p) + Math.pow(0.84, p) > 1) p += 0.25;
       if (!m) {
         const z = born ? 0.42 : 0.97;
         m = {
@@ -228,16 +243,22 @@ function mount(root, cv, look) {
           o: [0, 0],
           w: [0, 0],
           ph: (i * 1.7) % 6.28,
+          base,
+          p,
         };
         body.set(id, m);
       }
       m.gone = 0;
+      // the page above it grew or shrank: go along at once, without a wobble
+      m.c[1] += base - m.base;
       if (m.lift && m.lift !== lift) m.lift.style.transform = "";
       Object.assign(m, {
         e,
         lift,
         b,
-        p: +e.dataset.body || 2,
+        base,
+        sq: p,
+        fix: !scr || !scr.contains(e),
         R: +e.dataset.flat || 0,
         main: e.dataset.main != null,
         amp: e.dataset.amp ? +e.dataset.amp : 1,
@@ -254,6 +275,7 @@ function mount(root, cv, look) {
     born = true;
     casts = all("[data-cast]").map((e) => ({ b: off(e), s: e.querySelector(".shade"), k: +e.dataset.cast || 1 }));
     els = {
+      scr,
       light: one("[data-light]"),
       pen: one("[data-pen]"),
       pens: one("[data-penshade]"),
@@ -266,9 +288,15 @@ function mount(root, cv, look) {
     els.rail = one("[data-rail]");
     els.thread = one("[data-thread]");
     els.rx = els.rail ? off(els.rail)[0] : 0;
-    els.scr = one("[data-scroll]");
+    els.rest = els.scr ? parseFloat(getComputedStyle(els.scr).scrollPaddingTop) || 0 : 0;
     els.cal = one("[data-cal]");
-    secs = els.scr ? all("[data-card]").map((e) => ({ e, s: e.closest("[data-secn]"), b: off(e) })) : [];
+    secs = els.scr
+      ? all("[data-card]").map((e) => {
+          const s = e.closest("[data-secn]"),
+            o = off(s);
+          return { e, s, b: off(e), top: o[1] - o[3], tall: o[3] * 2 };
+        })
+      : [];
     cals = els.cal ? all("[data-calcard]").map((e) => ({ e, b: off(e) })) : [];
     const c = els.caret;
     els.cx = c ? off(c) : null;
@@ -283,7 +311,6 @@ function mount(root, cv, look) {
         els.tilt.offsetHeight / 2,
       ];
     }
-    glow = all("[data-glow]").map((e) => ({ e, b: off(e) }));
     const E = new Set(all("[data-edge]"));
     for (const e of edges.keys()) if (!E.has(e)) edges.delete(e);
     for (const e of E) {
@@ -306,13 +333,15 @@ function mount(root, cv, look) {
     for (const e of K)
       if (!gulls.has(e)) gulls.set(e, { x: 0, y: 0, vx: 0, vy: 0, h: e.dataset.gull.split(",").map(Number), f: 0 });
   }
-  function touchBodies(dt, t, still, Q) {
+  function touchBodies(dt, t, still, roll) {
     for (const [id, m] of body) {
+      const Q = { x: M.x, y: M.y + (m.fix ? 0 : roll), a: M.a };
       if (m.gone && (still || performance.now() - m.gone > 620)) {
         body.delete(id);
         continue;
       }
       const b = m.b;
+      if (m.sq) m.p += (m.sq - m.p) * (still ? 1 : Math.min(1, dt * 6));
       if (still) {
         m.c = b.slice();
         m.o = [0, 0];
@@ -457,8 +486,8 @@ function mount(root, cv, look) {
       }
     }
   }
-  function spotAt(L, dt, still) {
-    const a = els.ax || [W / 2, H * 0.5, W * 0.3, H * 0.25],
+  function spotAt(L, dt, still, c, roll) {
+    const a = els.ax || (c ? [c.b[0], c.b[1] - roll, c.b[2], c.b[3]] : [W / 2, H * 0.5, W * 0.3, H * 0.25]),
       k = P.a * (typed < 1.6 ? 0.08 : L.follow || 0),
       A = [
         a[0] + (P.x - a[0]) * k,
@@ -474,41 +503,33 @@ function mount(root, cv, look) {
       }
       for (let j = 2; j < 4; j++) sp[j] += (A[j] - sp[j]) * Math.min(1, dt * 5);
     }
-    for (const g of glow) {
-      g.e.style.setProperty("--gx", (sp[0] - g.b[0] + g.b[2]).toFixed(0) + "px");
-      g.e.style.setProperty("--gy", (sp[1] - g.b[1] + g.b[3]).toFixed(0) + "px");
-    }
     return sp;
   }
-  // the theatre: a light that sits on the card you are reading, travels with the page and leans to the cursor
-  function theatre(L, dt, still) {
-    if (!els.mask) return;
-    const y0 = els.scr ? els.scr.scrollTop : 0;
-    // the page rests with a card near its top, so in a tall window the middle belongs to the card below it
-    const mid = secs.length ? Math.min(H / 2, secs[0].b[1]) : H / 2;
-    let best = 0,
-      bd = 1e9;
+  // which card of the page is the one being read
+  function lit(L, y0) {
+    if (!secs.length) return;
+    let best = 0;
+    // the next one takes over halfway through the one before; by its top, so its own height doesn't matter
     secs.forEach((s, i) => {
-      const d = Math.abs(s.b[1] - y0 - mid);
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
+      if (i && y0 >= s.top - els.rest - Math.min(secs[i - 1].tall / 2, H * 0.35)) best = i;
     });
     const c = secs[best];
-    if (c) {
-      if (best !== secOn || c.s.dataset.on !== "1") {
-        for (const s of secs) if (s.s !== c.s && s.s.dataset.on) delete s.s.dataset.on;
-        c.s.dataset.on = "1";
-        root.dataset.sec = best;
-        if (best !== secOn) {
-          secOn = best;
-          L.sec && L.sec(best);
-        }
+    if (best !== secOn || c.s.dataset.on !== "1") {
+      for (const s of secs) if (s.s !== c.s && s.s.dataset.on) delete s.s.dataset.on;
+      c.s.dataset.on = "1";
+      root.dataset.sec = best;
+      if (best !== secOn) {
+        secOn = best;
+        L.sec(best);
       }
-      const top = best === 0 && y0 < 64 ? "1" : "0";
-      if (root.dataset.top !== top) root.dataset.top = top;
     }
+    const top = best === 0 && y0 < 64 ? "1" : "0";
+    if (root.dataset.top !== top) root.dataset.top = top;
+    return c;
+  }
+  // the theatre: a light that sits on the card you are reading, travels with the page and leans to the cursor
+  function theatre(dt, still, c, y0) {
+    if (!els.mask) return;
     if (els.thread && secs.length) {
       const f = secs[0].b,
         z = secs[secs.length - 1].b,
@@ -625,11 +646,11 @@ function mount(root, cv, look) {
     st.setProperty("--sx", (50 + nx * 50).toFixed(0) + "%");
     st.setProperty("--sy", (50 + ny * 50).toFixed(0) + "%");
   }
-  function ground(dt, t, still) {
+  function ground(dt, still, roll) {
     for (const [e, m] of edges) {
       if (!m.live && !P.a) continue;
       const N = 60,
-        dy = P.y - (m.y - 10),
+        dy = P.y + roll - (m.y - 10),
         reach = Math.exp((-dy * dy) / 15000) * P.a;
       let act = 0;
       if (!still)
@@ -677,12 +698,12 @@ function mount(root, cv, look) {
       m.live = act > 0.05 || (P.a > 0.01 && reach > 0.02);
     }
   }
-  function jelly(dt, still) {
+  function jelly(dt, still, roll) {
     for (const [e, m] of jell) {
       const host = e.closest("[data-body]"),
         b = [...body.values()].find((b) => b.e === host);
       if (!b) continue;
-      const pw0 = +e.dataset.p || 3.4;
+      const pw0 = Math.max(3.4, b.p);
       m.p = m.p ? m.p + (pw0 - m.p) * Math.min(1, dt * 8) : pw0;
       const pw = m.p,
         wob = e.dataset.wob ? +e.dataset.wob : 4,
@@ -692,7 +713,7 @@ function mount(root, cv, look) {
         h = m.h,
         v = m.v,
         X = P.x - b.x,
-        Y = P.y - b.y;
+        Y = P.y + (b.fix ? 0 : roll) - b.y;
       let d = "";
       const pt = [];
       for (let i = 0; i < N; i++) {
@@ -786,8 +807,10 @@ function mount(root, cv, look) {
     if (dirty || root.offsetWidth !== W || root.offsetHeight !== H) measure();
     const aim = look(W, H);
     if (!aim || !W) return;
-    if (still && !dirty && cur && cur.id === aim.id && now - lastDraw < 400) return;
+    const roll = els.scr ? els.scr.scrollTop : 0;
+    if (still && !dirty && cur && cur.id === aim.id && roll === rolled && now - lastDraw < 400) return;
     lastDraw = now;
+    rolled = roll;
     P.a += (P.on - P.a) * Math.min(1, dt * (P.on ? 9 : 4));
     P.vx += ((P.x - P.px) / Math.max(dt, 0.008) - P.vx) * Math.min(1, dt * 13);
     P.vy += ((P.y - P.py) / Math.max(dt, 0.008) - P.vy) * Math.min(1, dt * 13);
@@ -808,11 +831,8 @@ function mount(root, cv, look) {
       M.y += (P.y - M.y) * e;
       M.a += (P.on - M.a) * Math.min(1, dt * (P.on ? 1.8 : 1.3));
     }
-    const roll = els.scr ? els.scr.scrollTop : 0;
-    P.y += roll;
-    if (body.size) touchBodies(dt, t, still, M);
-    if (aim.kind === "theatre" && jell.size) jelly(dt, still);
-    P.y -= roll;
+    if (body.size) touchBodies(dt, t, still, roll);
+    const c = lit(aim, roll);
     if (els.tilt || tl) lean(dt, still);
     if (aim.kind === "wax") {
       cur = cur && cur.kind === "wax" && !still ? melt(cur, aim, 1 - Math.exp(-dt * 3.4)) : melt(null, aim, 1);
@@ -828,19 +848,11 @@ function mount(root, cv, look) {
       let main = null;
       for (const m of body.values()) {
         const w = still ? 0 : Math.sin(t * 1.15 + m.ph) * 0.008 + kick * Math.sin(t * 7) * 0.01,
-          b = [m.x, m.y, Math.max(3, m.c[2] * (1 + w)), Math.max(3, m.c[3] * (1 - w * 1.5)), m.p, m.R];
-        B.push(b);
+          y = m.y - (m.fix ? 0 : roll),
+          b = [m.x, y, Math.max(3, m.c[2] * (1 + w)), Math.max(3, m.c[3] * (1 - w * 1.5)), m.p, m.R];
         if (m.main) main = b;
+        if (y + b[3] > -PAD - 80 && y - b[3] < H + PAD + 80) B.push(b);
       }
-      if (L.pool > 1)
-        B.push([
-          W / 2,
-          H + 60,
-          Math.max(W * 0.74, 430),
-          L.pool + 60 + swell + (still ? 0 : Math.sin(t * 0.8) * 3.5),
-          2,
-          46,
-        ]);
       if (drop && main) {
         const e = (now - drop.t) / 1000,
           r = drop.r,
@@ -853,11 +865,9 @@ function mount(root, cv, look) {
           B.push([main[0], y0 - 14 + r * 0.9 + k * k * (H - y0 + 20), r * (1 - k * 0.12), r * (1.1 + k * 0.35), 2, 0]);
         } else {
           drop = null;
-          swell = 20;
           rip = [W / 2, H - 60, 0, 0.3];
         }
       } else if (drop && now - drop.t > 1500) drop = null;
-      swell *= Math.exp(-dt * 1.6);
       const F = floaters(L, dt, still),
         back = L.lava.map((f, i) => {
           const S = clamp(W / 1300, 0.42, 1.1),
@@ -890,16 +900,20 @@ function mount(root, cv, look) {
           [M.x, M.y, M.a * (typed < 1 ? 0.3 : 1)],
           [clamp((P.x - M.x) * 0.05, -9, 9) * L.smear * M.a, clamp((P.y - M.y) * 0.05, -9, 9) * L.smear * M.a],
           rip,
-          spotAt(L, dt, still),
+          spotAt(L, dt, still, c, roll),
         );
+        const at = `translateY(${roll - PAD}px)`;
+        if (cv._at !== at) cv.style.transform = cv._at = at;
+        const tall = `${H + 2 * PAD}px`;
+        if (cv._tall !== tall) cv.style.height = cv._tall = tall;
       }
     } else {
       cur = aim;
-      if (aim.kind === "theatre") theatre(aim, dt, still);
+      if (aim.kind === "theatre") theatre(dt, still, c, roll);
       if (aim.kind === "desk") lampLight(aim, dt, t, still);
       if (aim.kind === "land") {
-        ground(dt, t, still);
-        jelly(dt, still);
+        ground(dt, still, roll);
+        jelly(dt, still, roll);
         birds(dt, t, still);
       }
     }
@@ -977,6 +991,7 @@ function mount(root, cv, look) {
     },
     stop() {
       cancelAnimationFrame(raf);
+      cv.remove();
       ro.disconnect();
       io.disconnect();
       root.removeEventListener("pointermove", at);

@@ -410,13 +410,9 @@
     rgba(255, 84, 84, 0) 92%
   );
 }
-.orig .sift {
+.dz:is([data-sec="0"], :not([data-sec])) .sift {
   opacity: 0;
-  pointer-events: none;
-}
-.orig[data-sec]:not([data-sec="0"]) .sift {
-  opacity: 1;
-  pointer-events: auto;
+  visibility: hidden;
 }
 
 /* daylight */
@@ -1278,6 +1274,8 @@
     padding: 28px 24px;
   }
   .o.skPrint .pen:not(.pics) .grow {
+    /* on a short phone the button still ends above the tabs */
+    min-height: min(312px, calc(var(--H) - var(--sat) - var(--sab) - 415px));
     padding-top: 58px;
   }
   .o.skPrint .penLabel {
@@ -1401,19 +1399,9 @@
     --lap: -14.5cqi;
   }
 }
-@media (max-height: 800px) {
-  @container (min-width:761px) {
-    .dz .logo.big {
-      transform: translate(-50%, 6px) scale(0.68);
-    }
-  }
-}
 @container (max-width:760px) {
   .dz .blob .acts {
     margin: 8px 6px 0 2px !important;
-  }
-  .dz.sifted:is(.spot, .lights, .waxy) .tl .blob {
-    padding-bottom: 26px !important;
   }
 }
 /* short laptop windows: the whole composer fits, button included */

@@ -34,35 +34,67 @@ test("signing up comes up over the composer and goes back down", async ({ app, p
   await expect(app.lit).toContainText("from my pocket", { timeout: 15_000 });
 });
 
-test("in the glowing themes a swipe turns to the next dump, and a long one scrolls", async ({ app, page }) => {
-  test.slow();
-  const long = Array.from({ length: 90 }, (_, k) => `line ${k} of something that would not stop.`).join(" ");
-  await app.withDumps("the newest", long, "the oldest");
-  const swipe = (from: number, to: number) =>
-    page.evaluate(
-      ([start, end]) => {
-        const target = document.querySelector(".tl article, .dug")!;
-        const touch = (y: number) => new Touch({ identifier: 1, target, clientX: 190, clientY: y });
-        const fire = (type: string, list: Touch[], changed: Touch[]) =>
-          target.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: list, changedTouches: changed }));
-        fire("touchstart", [touch(start)], [touch(start)]);
-        fire("touchend", [], [touch(end)]);
-      },
-      [from, to],
-    );
-  for (const theme of ["spotlight", "landfill"]) {
+for (const theme of ["in the light", "spotlight", "wax", "landfill"]) {
+  test(`${theme}: writing goes on into the timeline, and the tabs never move`, async ({ app, page }) => {
+    test.slow();
+    const long = Array.from({ length: 90 }, (_, k) => `line ${k} of something that would not stop.`).join(" ");
+    await app.withDumps("the newest", long, "the oldest");
     await app.pickTheme(theme);
-    await page.locator(".tabs").getByRole("button", { name: "timeline" }).tap();
-    const dump = page.locator(".tl article, .dug");
-    await expect(dump).toContainText("the newest");
-    await swipe(600, 400);
-    await expect(dump).toContainText("line 0 of something");
-    const words = dump.locator(".curBody, .dugBody");
-    expect(await words.evaluate((node) => node.scrollHeight > node.clientHeight + 100)).toBe(true);
-    await expect(dump.getByRole("button", { name: "Edit this dump" })).toBeInViewport({ ratio: 1 });
-    await swipe(400, 600);
-    await expect(dump).toContainText("the newest");
-  }
+    const at = () => app.tabs.evaluate((node) => JSON.stringify(node.getBoundingClientRect()));
+    const home = await at();
+    const down = () => page.locator("[data-scroll]").evaluate((node) => node.scrollTop);
+    const pressed = app.tabs.locator("[aria-pressed=true]");
+    await expect(pressed).toHaveText("write");
+
+    // the page is under the finger the whole way, and only the page
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 190, y }] });
+    const swipe = async () => {
+      await send("touchStart", 620);
+      for (let y = 600; y >= 200; y -= 40) {
+        await send("touchMove", y);
+        expect(await at()).toBe(home);
+      }
+      await send("touchEnd");
+      await page.waitForTimeout(900);
+      expect(await at()).toBe(home);
+    };
+    await swipe();
+    expect(await down()).toBeGreaterThan(150);
+    await expect(app.lit).toContainText("the newest");
+    await expect(pressed).toHaveText("timeline");
+
+    // all of a long dump is there, without a box of its own to scroll in
+    await page.keyboard.press("ArrowDown");
+    await expect(app.lit).toContainText("line 0 of something");
+    await page.waitForTimeout(900);
+    const before = await down();
+    await swipe();
+    expect(await down()).toBeGreaterThan(before + 150);
+    await expect(app.lit).toContainText("line 89 of something");
+
+    await app.tabs.getByRole("button", { name: "write" }).tap();
+    await expect(app.box).toBeInViewport({ ratio: 0.9 });
+    await expect.poll(down).toBe(0);
+    expect(await at()).toBe(home);
+  });
+}
+
+test("the page goes back to its place when the keyboard leaves", async ({ app, page }) => {
+  await app.withDumps("one");
+  await app.pickTheme("wax");
+  const top = () => app.tabs.evaluate((node) => node.getBoundingClientRect().top);
+  const home = await top();
+  await app.box.tap();
+  // what an iPhone does to show the box above its keyboard
+  await page.evaluate(() => {
+    document.documentElement.style.height = "calc(100% + 60px)";
+    window.scrollTo(0, 60);
+  });
+  expect(await top()).toBe(home - 60);
+  await app.box.blur();
+  await expect.poll(top).toBe(home);
 });
 
 test("nothing is wider than the screen", async ({ app, page }) => {
@@ -99,8 +131,7 @@ test("a card follows the finger: let go early and it stays, throw it down and it
   await app.withDumps("the newest", "the one before");
   await app.pickTheme("spotlight");
   await app.menu("timeline");
-  const dump = page.locator(".tl article");
-  await expect(dump).toContainText("the newest");
+  await expect(app.lit).toContainText("the newest");
   const menu = page.locator(".riseMenu .riseIn");
   const top = () => menu.evaluate((node) => Math.round(node.getBoundingClientRect().top));
   const settled = async () => {
@@ -120,7 +151,7 @@ test("a card follows the finger: let go early and it stays, throw it down and it
   // a short, quick flick is enough; the timeline behind it stays where it was
   await drag(page, [[190, home + 200], [190, home + 215], [190, home + 250], [190, home + 300]], 12); // prettier-ignore
   await expect(menu).toBeHidden();
-  await expect(dump).toContainText("the newest");
+  await expect(app.lit).toContainText("the newest");
 
   // sideways goes through the themes instead
   await page.getByRole("button", { name: "Menu", exact: true }).tap();
@@ -135,18 +166,39 @@ test("a card follows the finger: let go early and it stays, throw it down and it
   await expect(app.sheet).toBeVisible();
 });
 
-test("the logo stays clear of the writing box", async ({ app, page }) => {
-  await app.open();
-  for (const theme of ["spotlight", "lights on", "wax", "landfill"]) {
-    await app.pickTheme(theme);
-    await page.waitForTimeout(900);
-    const gap = await page.evaluate(() => {
-      const logo = document.querySelector(".logo")!;
-      // the letters hang a sixth of their size below the line
-      const letters = logo.getBoundingClientRect().bottom + parseFloat(getComputedStyle(logo).fontSize) / 6;
-      return document.querySelector(".blob.write")!.getBoundingClientRect().top - letters;
+test("the name is never under anything, and the dump button is above the tabs", async ({ app, page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await app.withDumps("one");
+  /** Where the drawn letters end, which is further down than their box says. */
+  const letters = (logo: string) =>
+    page.locator(logo).evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      const pen = document.createElement("canvas").getContext("2d")!;
+      const { fontWeight, fontSize, fontFamily } = getComputedStyle(node);
+      pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+      const ink = pen.measureText(node.textContent!);
+      const line = box.top + (box.height + ink.fontBoundingBoxAscent - ink.fontBoundingBoxDescent) / 2;
+      return line + ink.actualBoundingBoxDescent;
     });
-    expect(gap, theme).toBeGreaterThan(8);
+  const top = (what: string) =>
+    page
+      .locator(what)
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().top);
+  for (const theme of ["prints", "spotlight", "lights on", "wax", "landfill"]) {
+    await app.pickTheme(theme);
+    await app.menu("write");
+    await page.waitForTimeout(900);
+    const { y, height } = (await app.dumpButton.boundingBox())!;
+    expect(y + height, theme).toBeLessThanOrEqual(await top(".tabs button"));
+    if (theme === "prints") continue;
+    expect(await letters(".logo.big"), theme).toBeLessThan(await top(".blob.write"));
+    await app.tabs.getByRole("button", { name: "timeline" }).tap();
+    await page.waitForTimeout(900);
+    expect(await letters(".logo.small"), theme).toBeLessThan(await top(".sift button"));
   }
 });
 
@@ -187,9 +239,13 @@ test("faces are round: a tall photo is cropped, and a drawn one can be picked in
   }
 
   await app.menu("profile");
-  const beanie = app.sheet.getByRole("button", { name: "Drawn face: beanie" });
-  await beanie.tap();
-  await expect(beanie).toHaveAttribute("aria-pressed", "true");
+  const drawn = app.sheet.getByRole("button", { name: /^Drawn face/ });
+  await expect(drawn).toHaveCount(48);
+  const there = () =>
+    drawn.locator("img").evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth));
+  await expect.poll(there).toBe(true);
+  await drawn.last().tap();
+  await expect(drawn.last()).toHaveAttribute("aria-pressed", "true");
   await app.sheet.getByRole("button", { name: "save" }).click();
   await expect(app.sheet).toHaveCount(0);
   expect((await app.stored()).files).toEqual([expect.stringMatching(/avatar.*\.webp$/)]);
@@ -206,7 +262,7 @@ test("from an iPhone's home screen the page takes back the strip under it", asyn
   await page.waitForTimeout(1500);
   const short = page.locator("html[data-short]");
   await expect(short).toHaveCount(0);
-  const scrolled = () => page.locator(".snapScroller").evaluate((node) => node.scrollTop);
+  const scrolled = () => page.locator("[data-scroll]").evaluate((node) => node.scrollTop);
   expect(await scrolled()).toBeGreaterThan(100);
 
   await page.evaluate(() => {

@@ -1,72 +1,30 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo } from "react";
 import type { Dump } from "@/data/types";
 import { longDate, shortDate } from "@/lib/dates";
 import { startEdit } from "@/state/dumps";
 import { openPhoto } from "@/state/nav";
-import { rig } from "@/state/rig";
-import { setState, useApp } from "@/state/store";
+import { useApp } from "@/state/store";
 import { DateBox, EditRow, ReadRow, useEditBox } from "../edit-tools";
 import { Deal, Reel } from "../photos";
+import { Section } from "../section";
 import { fontSize, markCut, PostHead } from "./composer";
 
-/** The first few are there from the start; the rest are filled in as they come near. */
-const FIRST = 4;
-const heights = new Map<string, number>();
-
-/** One dump on the default theme's page. Far from the light it is only an empty space of the right height. */
+/** One dump on the theatre's page. */
 export const Entry = memo(function Entry({ dump, k, print }: { dump: Dump; k: number; print: boolean }) {
-  const ref = useRef<HTMLElement>(null);
-  const [near, setNear] = useState(k < FIRST);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const { id } = dump;
-    const watch = new IntersectionObserver(
-      (entries) => {
-        const is = entries[entries.length - 1].isIntersecting;
-        if (!is) heights.set(id, node.offsetHeight);
-        setNear(is);
-      },
-      { root: node.closest("[data-scroll]"), rootMargin: "250% 0px" },
-    );
-    watch.observe(node);
-    return () => watch.disconnect();
-  }, [dump]);
-
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || !near) return;
-    rig.stage?.touch();
-    return () => {
-      delete node.dataset.on;
-    };
-  }, [near]);
-
   return (
-    <section
-      ref={ref}
-      className="snapSection"
-      data-secn={k + 1}
-      style={near ? undefined : { height: heights.get(dump.id) }}
-    >
-      {near ? (
-        <div className="timelineWrap">
-          <div className="lineDate">{longDate(dump.date)}</div>
-          <Card dump={dump} k={k} print={print} />
-        </div>
-      ) : null}
-    </section>
+    <Section id={dump.id} k={k} className="snapSection">
+      <div className="timelineWrap">
+        <div className="lineDate">{longDate(dump.date)}</div>
+        <Card dump={dump} k={k} print={print} />
+      </div>
+    </Section>
   );
 });
 
 function Card({ dump, k, print }: { dump: Dump; k: number; print: boolean }) {
   const editing = useApp((s) => s.edit === dump.id);
   const pictures = dump.photos.length > 0;
-  const open = (photo: number, from: Element) => {
-    setState({ i: k });
-    openPhoto(photo, from);
-  };
+  const open = (photo: number, from: Element) => openPhoto(k, photo, from);
   return (
     <article
       className={`card timelineCard${print && pictures ? " pics" : ""}`}

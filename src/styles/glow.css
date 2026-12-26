@@ -4,9 +4,30 @@
   inset: 0;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--sat) 0 var(--sab);
+}
+/* the photo viewer lies on the page's own wax, so only what is in front of it leaves */
+.dz .glowShell.away {
+  opacity: 1;
+  visibility: visible;
+}
+.dz .glowShell > *,
+.dz .pageIn > :not(.wall) {
+  transition:
+    opacity 0.3s 0.12s,
+    visibility 0s;
+}
+.dz .glowShell.away > :not(.glowPage),
+.dz .glowShell:is(.away, .cal) .pageIn > :not(.wall) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.28s,
+    visibility 0s 0.28s;
 }
 
-/* ---- header */
+/* ---- header. It stays where it is while the page goes by underneath. */
 .dz .top {
   position: relative;
   z-index: 5;
@@ -20,14 +41,33 @@
   gap: 16px;
   font-size: 17px;
   font-weight: 700;
+  pointer-events: none;
+}
+.dz .top::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(0px - var(--sat)) 0 -22px;
+  background: linear-gradient(var(--bg) 62%, transparent);
+  transition:
+    opacity 0.3s,
+    bottom 0.3s;
+}
+.land .top::before {
+  bottom: -46px;
+  background: var(--bg);
+}
+.dz:is([data-top="1"], :not([data-top])) .top::before,
+.dz .cal .top::before {
+  opacity: 0;
+}
+.dz .top > * {
+  pointer-events: auto;
 }
 .dz .top > div {
   display: flex;
   align-items: center;
   gap: 14px;
-}
-.dz .top > .topLeft {
-  gap: 22px;
 }
 .dz .face {
   width: 42px;
@@ -51,33 +91,120 @@
   border: 2px solid var(--out);
   box-sizing: border-box;
 }
+/* the name: large at the top of the page, small in the header once that has scrolled away */
+.dz .logo {
+  margin: 0;
+  /* the letters reach past their own box, and iPhones cut off what does while something moves */
+  padding: 0.1em 0.2em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.dz .logo.big {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(var(--sat) - 2px);
+  translate: -50% 0;
+  font-size: 104px;
+}
+.dz .logo.small {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  translate: -50% 0;
+  font-size: 48px;
+  transition: opacity 0.24s;
+}
+.dz:is([data-sec="0"], :not([data-sec])) .glowShell:not(.cal) .logo.small {
+  opacity: 0;
+  pointer-events: none;
+}
 
-/* ---- writing, and one dump at a time */
-.dz .stage {
+/* ---- the page: writing first, every dump right below it */
+.dz .glowPage {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scroll-padding-top: 78px;
+  scrollbar-width: none;
+  outline: 0;
+}
+.land .glowPage {
+  scroll-padding-top: 152px;
+}
+.dz .pageIn {
   position: relative;
-  z-index: 2;
-  flex: 1;
-  min-height: 0;
+  min-height: 100%;
+}
+.dz .wall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+.dz .gsec {
+  position: relative;
   box-sizing: border-box;
-  padding: 0 24px 24px;
+  min-height: 300px;
+  padding: 0 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  scroll-snap-align: start;
+}
+.dz .gsec.w {
+  padding-top: calc(166px + var(--sat));
+}
+.land .gsec.w {
+  padding-bottom: 50px;
+}
+.dz .endSpacer {
+  /* so tall that the last dump can come all the way up */
+  min-height: calc(var(--H) - 380px);
+}
+.dz .cd {
+  flex: none;
+  width: 3px;
+  height: 34px;
+  margin-right: min(560px, 60cqi);
+  background: #fefef2;
+  opacity: 0.55;
+}
+.waxy .cd {
+  width: 54px;
+  height: 58px;
+  background: none;
 }
 .dz .blob {
   --lh: calc(var(--fs) * var(--lead));
   position: relative;
   box-sizing: border-box;
-  width: 100%;
+  width: min(900px, 100%);
+  min-height: 266px;
   padding: 46px 112px 36px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   color: var(--ink);
 }
+.dz .blob:not(.write) > *,
+.dz .dug > * {
+  transition: opacity 0.4s;
+}
+.dz[data-sec] .gsec:not([data-on="1"]) :is(.blob:not(.write), .dug) > * {
+  opacity: 0.5;
+}
+.dz .blob.note {
+  align-items: center;
+  text-align: center;
+  font-size: 22px;
+}
 .dz .write {
   width: min(920px, 100%);
-  flex: 0 0 auto;
   padding: 62px 112px 48px;
   justify-content: flex-start;
   gap: 12px;
@@ -103,57 +230,6 @@
 .dz .write .pill {
   min-width: 138px;
 }
-.dz .pool {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 108px;
-  box-sizing: border-box;
-  padding: 14px 24px 0;
-  color: var(--ink);
-  text-align: center;
-}
-.dz .pool .script {
-  display: block;
-  font-size: 32px;
-  line-height: 1.4;
-}
-.dz .pool .words {
-  display: block;
-  font-size: 18px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dz .tl {
-  width: min(900px, 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.dz .pv,
-.dz .later {
-  min-height: 52px;
-  padding: 0 60px 0 112px;
-  text-align: left;
-  font-size: 19px;
-  color: var(--outSoft);
-}
-.dz .later {
-  font-weight: 600;
-}
-.dz .rail {
-  width: 3px;
-  height: 22px;
-  margin-left: 128px;
-  background: var(--out);
-}
-.dz .rail.low {
-  margin: 10px 0 0 128px;
-}
 .dz .curDate {
   display: block;
   font-size: 60px;
@@ -164,7 +240,7 @@
   white-space: pre-line;
   text-wrap: pretty;
   line-height: 1.32;
-  font-size: var(--fs);
+  font-size: var(--fs, 24px);
   overflow-wrap: break-word;
 }
 .dz .acts {
@@ -192,24 +268,6 @@
   gap: 10px;
   margin-left: -11px;
 }
-.dz .nx {
-  box-sizing: border-box;
-  max-width: 100%;
-  text-align: left;
-}
-.dz .nx > span {
-  display: block;
-}
-.dz .nx .script {
-  display: block;
-  font-size: 38px;
-  line-height: 1.3;
-}
-.dz .nx .cut {
-  display: block;
-  font-size: 20px;
-  line-height: 1.35;
-}
 
 /* ---- landfill */
 .dz .sun {
@@ -228,17 +286,10 @@
   width: 84px;
   height: 37px;
 }
-.dz .layers {
-  position: relative;
-  z-index: 3;
-  flex: none;
-}
-.dz .layers.dig {
-  flex: 1 0 auto;
-  margin-top: 66px;
-}
 .dz .lay {
-  position: relative;
+  min-height: 250px;
+  padding: 0;
+  align-items: stretch;
 }
 .dz .edge {
   position: absolute;
@@ -249,46 +300,12 @@
   display: block;
   pointer-events: none;
 }
-.dz .layPhoto {
-  position: absolute;
-  top: -16px;
-  width: 160px;
-  height: 128px;
-  object-fit: cover;
-  border: 6px solid #fffdf6;
-  border-bottom-width: 18px;
-  box-sizing: border-box;
-}
-.dz .lrow {
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 130px minmax(0, 900px);
-  align-items: center;
-  text-align: left;
-}
-.dz .lrow > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 21px;
-  font-weight: 600;
-}
-.dz .lrow > span:first-child {
-  font-size: 19px;
-  font-weight: 700;
-}
 .dz .dug {
   position: relative;
   box-sizing: border-box;
-  min-height: 380px;
-  padding: 24px 48px 40px;
-  display: grid;
-  align-items: center;
-}
-.dz .dugIn {
-  width: min(760px, 100%);
+  width: min(1000px, 100%);
+  margin: 0 auto;
+  padding: 30px 48px 64px;
 }
 .dz .dug h2 {
   margin: 0;
@@ -309,6 +326,96 @@
   font-size: 30px;
   font-weight: 700;
   line-height: 1.18;
+}
+
+@container (min-width: 761px) and (max-width: 1240px) {
+  /* the filters are a row under the header */
+  .dz .glowPage {
+    scroll-padding-top: 104px;
+  }
+  .dz .top::before {
+    bottom: -56px;
+  }
+}
+@media (max-height: 800px) {
+  .dz .logo.big {
+    font-size: 74px;
+  }
+  .dz .gsec.w {
+    padding-top: calc(122px + var(--sat));
+  }
+}
+@container (max-width: 760px) {
+  .dz .top {
+    height: 54px;
+    padding: 10px 14px 0;
+  }
+  .dz .top > div {
+    gap: 4px;
+  }
+  /* the filters are under the header here, so the page fades out below them */
+  .dz .top::before {
+    bottom: -74px;
+    background: linear-gradient(var(--bg) 80%, transparent);
+  }
+  .dz[data-sec="0"] .top::before {
+    bottom: -22px;
+  }
+  .land .top::before {
+    bottom: -58px;
+    background: var(--bg);
+  }
+  .land[data-sec="0"] .top::before {
+    bottom: 0;
+  }
+  .dz .logo.big {
+    top: calc(39px + var(--sat));
+    font-size: 66px;
+  }
+  /* its longest letter ends above the filters */
+  .dz .logo.small {
+    top: 3px;
+    font-size: 36px;
+  }
+  .dz .glowPage {
+    scroll-padding-top: calc(var(--sat) + 88px);
+  }
+  .land .glowPage {
+    scroll-padding-top: calc(var(--sat) + 146px);
+  }
+  .dz .gsec {
+    padding: 0 8px;
+  }
+  /* leaves room for the first dump to look around the corner */
+  .dz .gsec.w {
+    min-height: calc(var(--H) - var(--sab) - 186px);
+    padding-top: calc(148px + var(--sat));
+  }
+  .dz .endSpacer {
+    min-height: calc(var(--H) - var(--sat) - 380px);
+  }
+  .dz .blob {
+    min-height: 0;
+    padding: 56px 36px 26px;
+  }
+  .dz .write {
+    flex: 1;
+    width: 100%;
+    min-height: 0 !important;
+    padding: 66px 36px 40px;
+  }
+  .land .write {
+    padding: 52px 36px 34px;
+  }
+  .land .gsec.w {
+    padding-bottom: 24px;
+  }
+  .dz .lay {
+    padding: 0;
+  }
+  .dz .dug {
+    padding: 20px 20px 62px;
+  }
 }
 
 /* ---- month */

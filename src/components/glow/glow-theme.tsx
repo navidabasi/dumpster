@@ -1,49 +1,81 @@
 import { useMemo } from "react";
 import { openGate } from "@/state/account";
-import { go, goMonth, goWrite } from "@/state/nav";
+import { goWrite } from "@/state/nav";
 import { setState, shown, useApp } from "@/state/store";
 import type { Theme } from "@/lib/themes";
 import { Icon } from "../icon";
 import { Face } from "../photos";
-import { Layers } from "./layers";
+import { Tabs } from "../tabs";
+import { GlowEntry } from "./entry";
+import { Layer, LayerNote, ROCK } from "./layers";
 import { GlowMonth } from "./month";
-import { GlowTimeline } from "./timeline";
-import { GlowWrite } from "./write";
+import { Cord, GlowWrite } from "./write";
 
-/** Spotlight, lights on, wax and landfill share one layout; the landfill digs instead of floating. */
+/** Spotlight, lights on, wax and landfill share one layout; in the landfill every dump is a layer of soil. */
 export function GlowTheme({ theme, away }: { theme: Theme; away: boolean }) {
-  const view = useApp((s) => s.view);
+  const month = useApp((s) => s.view === "month");
+  const covered = useApp((s) => s.view === "month" || s.photo !== null || s.gate !== null);
   const land = useApp((s) => s.theme === "landfill");
-  const dumps = useApp((s) => s.dumps);
-  const sift = useApp((s) => s.sift);
-  const filtered = useMemo(() => shown({ dumps, sift, view: "timeline", theme: "wax" }), [dumps, sift]);
-  const list = view === "timeline" ? filtered : dumps;
+  const wax = covered ? undefined : theme.wax;
   return (
-    <div className={away ? "shell glowShell away" : "shell glowShell"}>
+    <div className={`shell glowShell${away ? " away" : ""}${month ? " cal" : ""}`}>
       <GlowHeader theme={theme} />
-      {view === "write" ? <GlowWrite theme={theme} land={land} /> : null}
-      {view === "timeline" && !land ? <GlowTimeline theme={theme} list={list} /> : null}
-      {land && view !== "month" ? <Layers theme={theme} list={list} dig={view === "timeline"} /> : null}
-      {view === "month" ? <GlowMonth theme={theme} /> : null}
+      <main className="glowPage" data-scroll="1">
+        <div className="pageIn">
+          {/* the engine puts its canvas in here */}
+          <div className="wall" data-wall="1" aria-hidden="true" style={{ opacity: theme.lamp }} />
+          <GlowWrite theme={theme} wax={wax} land={land} />
+          <Dumps theme={theme} wax={wax} land={land} />
+          <section className="endSpacer" style={land ? { background: ROCK } : undefined} />
+        </div>
+      </main>
+      {month ? <GlowMonth theme={theme} /> : null}
+      <Tabs />
     </div>
   );
 }
 
-const TABS = [
-  { view: "write", go: goWrite },
-  // keeps the filter; the menu's "timeline" is the way back to everything
-  { view: "timeline", go: () => go({ view: "timeline", pop: null, selecting: false, chosen: {} }) },
-  { view: "month", go: goMonth },
-] as const;
+function Dumps({ theme, wax, land }: { theme: Theme; wax?: string; land: boolean }) {
+  const dumps = useApp((s) => s.dumps);
+  const sift = useApp((s) => s.sift);
+  const loading = useApp((s) => s.account !== null && !s.loaded);
+  const fresh = useApp((s) => s.fresh);
+  const list = useMemo(() => shown({ dumps, sift }), [dumps, sift]);
+
+  if (!list.length) {
+    const words = emptyLine(sift, loading);
+    if (land) return <LayerNote words={words} />;
+    return (
+      <section className="gsec" data-secn="1">
+        <Cord theme={theme} wax={wax} id="none" />
+        <div className="blob note hold" data-card="1" data-lift="1" data-body={wax} data-key="none">
+          <p className="words curBody">{words}</p>
+        </div>
+      </section>
+    );
+  }
+  return list.map((dump, k) =>
+    land ? (
+      <Layer key={dump.id} dump={dump} k={k} seed={list.length - k} theme={theme} fresh={dump.id === fresh} />
+    ) : (
+      <GlowEntry key={dump.id} dump={dump} k={k} theme={theme} wax={wax} />
+    ),
+  );
+}
+
+function emptyLine(sift: string | null, loading: boolean): string {
+  if (loading) return "loading your timeline...";
+  if (sift === "fav") return "no favorites yet. tap the heart on any dump.";
+  return sift ? "nothing in this folder yet." : "nothing here yet. write your first dump.";
+}
 
 function GlowHeader({ theme }: { theme: Theme }) {
-  const view = useApp((s) => s.view);
   const ready = useApp((s) => s.ready);
   const signed = useApp((s) => s.account !== null);
   const menu = useApp((s) => s.pop === "menu" || s.pop === "hint");
   return (
     <header className="top">
-      <div className="topLeft">
+      <div>
         {signed ? (
           <button
             type="button"
@@ -60,27 +92,8 @@ function GlowHeader({ theme }: { theme: Theme }) {
             sign up
           </button>
         ) : null}
-        <nav className="tabs" aria-label="Views">
-          <span className="ind" aria-hidden="true" data-body={theme.tabWax} data-key="tab" data-amp="0.15" />
-          {TABS.map((tab) => (
-            <button
-              key={tab.view}
-              type="button"
-              onClick={tab.go}
-              aria-pressed={view === tab.view}
-              style={{ color: view === tab.view ? theme.tabOn : "inherit" }}
-            >
-              {tab.view}
-            </button>
-          ))}
-        </nav>
       </div>
-      <button
-        type="button"
-        onClick={goWrite}
-        aria-label="dumpster, write something"
-        className={view === "write" ? "script logo big" : "script logo small"}
-      >
+      <button type="button" onClick={goWrite} aria-label="dumpster, write something" className="script logo small">
         dumpster.
       </button>
       <div>

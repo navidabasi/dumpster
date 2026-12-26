@@ -4,8 +4,8 @@ export type ThemeName =
 export const DEFAULT_THEME: ThemeName = "in the light";
 
 export type Theme = {
-  /** One long page to scroll, instead of one dump at a time. */
-  page: boolean;
+  /** One light on a page of cards, instead of wax or soil. */
+  theatre: boolean;
   /** The page's dumps are photos in white frames. */
   print: boolean;
   /** Dark words on a bright page. */
@@ -20,7 +20,7 @@ export type Theme = {
   outSoft: string;
   btn: string;
   btnInk: string;
-  navN?: string;
+  navN: string;
   panel: string;
   pInk: string;
   pSoft: string;
@@ -37,28 +37,16 @@ export type Theme = {
   lamp: 0 | 1;
   /** Shape of the main blob; none where nothing is wax. */
   wax?: string;
-  poolOn: boolean;
   scheme: "dark" | "light";
   gap: string;
-  nextInk: string;
-  nextWax?: string;
-  nextW: string;
-  nextH: string;
-  nextPad: string;
-  cord: number;
-  cordW: string;
-  cordH: string;
-  cordM: string;
-  cordBg: string;
-  cord2: number;
-  tabWax?: string;
+  /** Shape of the wax between two dumps; a thin line where it is not wax. */
+  cordWax?: string;
   bar: string;
-  sp: string;
-  indBg?: string;
+  /** The mark on the tab you are on: its colour, corners and words, and its colour on a phone. */
+  indBg: string;
   indR: string;
+  tabOn: string;
   indN: string;
-  tabOn?: string;
-  stagePad: string;
   dot: string;
   wash: string;
 };
@@ -68,7 +56,7 @@ const INTER = "'Inter Variable', Inter, 'Avenir Next', 'Segoe UI', sans-serif";
 const GABARITO = "'Gabarito Variable', Gabarito, 'Avenir Next', 'Segoe UI', sans-serif";
 
 const DARK: Theme = {
-  page: false,
+  theatre: false,
   print: false,
   day: false,
   cls: "",
@@ -94,30 +82,20 @@ const DARK: Theme = {
   br: "27px",
   lamp: 1,
   wax: "3",
-  poolOn: true,
   scheme: "dark",
   gap: "0px",
-  nextInk: "#e2cfcf",
-  nextW: "900px",
-  nextH: "76px",
-  nextPad: "4px 60px 0 112px",
-  cord: 0.55,
-  cordW: "3px",
-  cordM: "0 0 8px 128px",
-  cordBg: "#fefef2",
-  cord2: 0.55,
-  cordH: "34px",
+  navN: "#fefef2",
   bar: "transparent",
-  sp: "104px",
+  indBg: "#f8f3e9",
   indR: "20px",
+  tabOn: "#2f2c2a",
   indN: "rgba(255,255,255,.16)",
-  stagePad: "58px 24px 116px",
   wash: "transparent",
 };
 
 const LIGHT: Theme = {
   ...DARK,
-  page: true,
+  theatre: true,
   cls: "orig",
   bg: "#0f0a10",
   floor: "#0a080c",
@@ -126,7 +104,8 @@ const LIGHT: Theme = {
   br: "12px",
   lamp: 0,
   wax: undefined,
-  poolOn: false,
+  indBg: "rgba(254,254,242,.14)",
+  tabOn: "inherit",
   dot: "radial-gradient(circle at 50% 50%, #c98a5e 0 24%, #2a1a1d 74%)",
   wash: "rgba(8,4,10,.3)",
 };
@@ -142,6 +121,9 @@ const DAYLIGHT: Theme = {
   floor: "#ddc9ce",
   wash: "rgba(120,98,120,.18)",
   heart: "#d93a34",
+  navN: "#2a1d27",
+  indBg: "rgba(42,29,39,.12)",
+  indN: "rgba(42,29,39,.12)",
 };
 
 export const THEMES: Record<ThemeName, Theme> = {
@@ -154,10 +136,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cls: "spot",
     soft: "#dfc9c2",
     outSoft: "#cbb8ba",
-    navN: "#fefef2",
     dot: "radial-gradient(circle, #ffb678 0 30%, #1a0f1c 72%)",
-    indBg: "#f8f3e9",
-    tabOn: "#2f2c2a",
   },
   "lights on": {
     ...DARK,
@@ -168,7 +147,6 @@ export const THEMES: Record<ThemeName, Theme> = {
     outSoft: "#e6d3d4",
     btn: "#ffb678",
     btnInk: "#2a1622",
-    navN: "#fefef2",
     dot: "#e7857f",
     gap: "10px",
     indBg: "#ffb678",
@@ -189,19 +167,8 @@ export const THEMES: Record<ThemeName, Theme> = {
     caret: "#2a1622",
     dot: "linear-gradient(#e78582, #ffb678 55%, #ffe2aa)",
     scheme: "light",
-    nextInk: "#2a1622",
-    nextWax: "2.5",
-    nextW: "640px",
-    nextH: "164px",
-    nextPad: "18px 70px 22px 84px",
-    cord: 0,
-    cordW: "54px",
-    cordH: "58px",
-    cordM: "0 0 0 190px",
-    cordBg: "none",
-    cord2: 1,
-    tabWax: "2.6",
-    indBg: "none",
+    cordWax: "2",
+    indBg: "linear-gradient(#f0a07c, #ffce93)",
     indN: "rgba(42,22,34,.16)",
     tabOn: "#2a1622",
   },
@@ -227,13 +194,10 @@ export const THEMES: Record<ThemeName, Theme> = {
     caret: "#a5475a",
     br: "10px",
     lamp: 0,
-    stagePad: "54px 24px 46px",
-    poolOn: false,
     scheme: "light",
     dot: "linear-gradient(#8ceacb 45%, #ffb678 45% 70%, #a5475a 70%)",
     gap: "8px",
     bar: "#30182e",
-    sp: "58px",
     indBg: "#ffb678",
     indR: "10px",
     tabOn: "#2a1622",

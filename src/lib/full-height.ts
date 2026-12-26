@@ -1,17 +1,21 @@
 /**
  * Opened from an iPhone's home screen, the page can lose a strip at the bottom, as high as the status
- * bar, once the keyboard or another app has been up (bugs.webkit.org 254868 and 313800). Taking the
- * page out and putting it back makes the phone measure again. Where that doesn't help, the strip
- * takes the colour of the bottom of the page; see html[data-short] in app.css.
+ * bar, once the keyboard or another app has been up (bugs.webkit.org 254868 and 313800). Three things
+ * against it: html[data-home] in app.css, taking the page out and putting it back so the phone measures
+ * again, and where neither helps, giving the strip the colour of the bottom of the page.
  */
 export function keepFullHeight(root: HTMLElement): () => void {
-  if (!(navigator as { standalone?: boolean }).standalone) return () => {};
+  const home = (navigator as { standalone?: boolean }).standalone === true;
+  document.documentElement.toggleAttribute("data-home", home);
   const missing = () => innerWidth === screen.width && screen.height - innerHeight > 4;
   const writing = () => document.activeElement?.matches("input, textarea") ?? false;
   let gaveUpAt = 0;
 
   const check = () => {
     if (writing()) return;
+    // the phone pushes the page up to show the box above the keyboard, and may leave it there
+    if (root.offsetHeight <= innerHeight + 80) window.scrollTo(0, 0);
+    if (!home) return;
     if (missing() && innerHeight !== gaveUpAt) {
       putBack(root);
       gaveUpAt = innerHeight;

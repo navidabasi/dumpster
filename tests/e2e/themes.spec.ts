@@ -30,22 +30,18 @@ for (const theme of [...PAGES, ...GLOWING]) {
     await page.getByLabel("Add photos").setInputFiles([picture("one.png")]);
     await app.dumpButton.click();
 
-    if (pages) {
-      await expect(app.lit).toContainText(`written in ${theme}`, { timeout: 20_000 });
-    } else {
-      await expect(page.locator(".pool, .lay").first()).toContainText(`written in ${theme}`, { timeout: 20_000 });
-      await page.locator(".tabs").getByRole("button", { name: "timeline" }).click();
-      const open = page.locator(".tl article, .dug");
-      await expect(open).toContainText(`written in ${theme}`);
-      await open.getByRole("button", { name: "Add to favorites" }).click();
-      await expect(open.getByRole("button", { name: "Remove from favorites" })).toBeVisible();
-      await page.keyboard.press("ArrowDown");
-      await expect(open).toContainText("the one before");
-      await open.getByRole("button", { name: "Edit this dump" }).click();
-      await open.getByRole("textbox", { name: "Edit this dump" }).fill("changed here");
-      await open.getByRole("button", { name: "dump it." }).click();
-      await expect(open).toContainText("changed here");
-    }
+    await expect(app.lit).toContainText(`written in ${theme}`, { timeout: 20_000 });
+    await app.lit.getByRole("button", { name: "Add to favorites" }).click();
+    await expect(app.lit.getByRole("button", { name: "Remove from favorites" })).toBeVisible();
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("ArrowDown");
+    await expect(app.lit).toContainText("the one before");
+    // Playwright scrolls to what it presses; while the page is still gliding, that sends it on to the next dump
+    await page.waitForTimeout(1200);
+    await app.lit.getByRole("button", { name: "Edit this dump" }).click();
+    await app.lit.getByRole("textbox", { name: "Edit this dump" }).fill("changed here");
+    await app.lit.getByRole("button", { name: "dump it." }).click();
+    await expect(app.lit).toContainText("changed here");
 
     await app.menu("calendar");
     const today = new Date();
@@ -55,7 +51,7 @@ for (const theme of [...PAGES, ...GLOWING]) {
       await expect(page.locator(".mname")).toHaveText(today.toLocaleDateString("en", { month: "long" }).toLowerCase());
       await expect(page.locator(".day0[aria-pressed=true]")).toHaveAccessibleName(/3 dumps$/);
       await page.getByRole("button", { name: "Open this dump" }).click();
-      await expect(page.locator(".tl article, .dug")).toContainText(`written in ${theme}`);
+      await expect(app.lit).toContainText(`written in ${theme}`);
     }
 
     // no other theme shows up on the way in
@@ -105,8 +101,8 @@ test("without motion everything still works", async ({ app, page }) => {
   await expect(app.lit).toContainText("calm");
   await app.keepTheme();
   await app.pickTheme("landfill");
-  await page.locator(".tabs").getByRole("button", { name: "timeline" }).click();
-  await expect(page.locator(".dug")).toContainText("calm");
+  await app.tabs.getByRole("button", { name: "timeline" }).click();
+  await expect(app.lit).toContainText("calm");
 });
 
 test("new people pick a theme after their first dump, and see where to find it again", async ({ app, page }) => {
@@ -120,7 +116,7 @@ test("new people pick a theme after their first dump, and see where to find it a
   await page.reload();
   await expect(app.sheet).toHaveAccessibleName("pick a theme");
   await app.sheet.getByRole("button", { name: "landfill" }).click();
-  await expect(page.getByRole("button", { name: "the very first" })).toBeVisible();
+  await expect(page.locator(".dug")).toContainText("the very first");
   await app.sheet.getByRole("button", { name: "daylight", exact: true }).click();
   await expect(page.locator(".shell.day")).toBeVisible();
   await app.sheet.getByRole("button", { name: "keep this one" }).click();

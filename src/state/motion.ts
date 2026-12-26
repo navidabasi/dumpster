@@ -1,15 +1,9 @@
 import { ICONS } from "@/lib/icons";
 import { calm, find, frame, rig } from "./rig";
-import { isPage, type State, type View } from "./store";
+import type { State, View } from "./store";
 
 const EASE = "cubic-bezier(.22,1,.3,1)";
 const KEPT_DATA = new Set(["data-n", "data-v", "data-on"]);
-
-type Layer = { y: number; copy: HTMLElement };
-
-/** Where the landfill's layers were before the last change. */
-let layersBefore: Map<string, Layer> | null = null;
-let slides: Animation[] = [];
 
 function copyOf(node: HTMLElement, box: DOMRect, zoom: number): HTMLElement {
   const at = node.getBoundingClientRect();
@@ -41,93 +35,41 @@ function copyOf(node: HTMLElement, box: DOMRect, zoom: number): HTMLElement {
   return wrap;
 }
 
-/** Copies what is on screen first, so it can drift off while the next view comes in. */
+/** The month drifts off as a copy of itself, while the page is already back behind it. */
 export function beforeMove(s: State, to: View, dir: 1 | -1): void {
-  layersBefore = null;
   const { root } = rig;
   const ghosts = find(".ghosts");
-  if (!root || !ghosts || calm()) return;
+  if (!root || !ghosts || calm() || s.view !== "month" || to === "month") return;
   const { box, zoom } = frame(root);
-
-  if (s.theme === "landfill" && s.view !== "month" && to !== "month") {
-    layersBefore = new Map();
-    for (const node of root.querySelectorAll<HTMLElement>(".lay")) {
-      const y = (node.getBoundingClientRect().top - box.top) / zoom;
-      layersBefore.set(node.dataset.lid ?? "", { y, copy: copyOf(node, box, zoom) });
-    }
-  }
-  if (to === s.view) return;
-
   ghosts.textContent = "";
-  let leaving = `.shell .stage,.shell .mo,.shell .pool${to === "month" ? ",.shell .layers" : ""}`;
-  if (isPage(s)) {
-    if (s.view !== "month") return;
-    leaving = ".shell .overlay";
-  }
-  for (const node of root.querySelectorAll<HTMLElement>(leaving)) {
+  for (const node of root.querySelectorAll<HTMLElement>(".shell .overlay, .shell .mo")) {
     const wrap = copyOf(node, box, zoom);
-    const soil = node.classList.contains("layers");
     const scroller = node.querySelector(".calScroll");
     ghosts.appendChild(wrap);
     if (scroller) wrap.querySelector(".calScroll")!.scrollTop = scroller.scrollTop;
     wrap.animate(
-      soil
-        ? [{ transform: "none" }, { transform: `translateY(${root.offsetHeight}px)` }]
-        : [
-            { opacity: 1, transform: "none" },
-            { opacity: 0, transform: `translateY(${-dir * 54}px)` },
-          ],
-      { duration: soil ? 520 : 300, easing: "cubic-bezier(.5,0,.85,.45)", fill: "forwards" },
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: `translateY(${-dir * 54}px)` },
+      ],
+      { duration: 300, easing: "cubic-bezier(.5,0,.85,.45)", fill: "forwards" },
     ).onfinish = () => wrap.remove();
   }
 }
 
-/** The next view comes in, and the landfill's layers slide to where they now belong. */
+/** The month comes in. */
 export function afterMove(s: State, from: View): void {
-  const before = layersBefore;
-  layersBefore = null;
-  const { root } = rig;
-  if (!root || calm()) return;
-  const { box, zoom } = frame(root);
-  const height = root.offsetHeight;
-
-  if (from !== s.view) {
-    if (!isPage(s)) {
-      for (const node of root.querySelectorAll(".shell .stage,.shell .mo")) {
-        const start = { opacity: 0, transform: `translateY(${s.dir * 66}px)` };
-        node.animate([start, { opacity: 1, transform: "none" }], { duration: 620, easing: EASE });
-      }
-    }
-    for (const node of root.querySelectorAll(".shell .pool")) {
-      const start = { opacity: 0, transform: "translateY(90px)" };
-      node.animate([start, { opacity: 1, transform: "none" }], { duration: 700, easing: EASE });
-    }
-  }
-  if (s.theme !== "landfill" || s.view === "month") return;
-
-  const layers = [...root.querySelectorAll<HTMLElement>(".lay")];
-  const ids = layers.map((node) => node.dataset.lid ?? "");
-  const firstKept = before ? ids.findIndex((id) => before.has(id)) : -1;
-  const ghosts = find(".ghosts");
-  slides.forEach((slide) => slide.cancel());
-  slides = [];
-  if (before && ghosts) {
-    const top = Math.min(...ids.flatMap((id) => before.get(id)?.y ?? []));
-    before.forEach(({ y, copy }, id) => {
-      if (ids.includes(id) || y >= top) return;
-      ghosts.appendChild(copy);
-      setTimeout(() => copy.remove(), 700);
-    });
-  }
-  const at = layers.map((node) => (node.getBoundingClientRect().top - box.top) / zoom);
-  layers.forEach((node, k) => {
-    if (node.classList.contains("drop")) return;
-    const old = before?.get(ids[k]);
-    const by = old ? old.y - at[k] : firstKept > k ? 0 : height - at[k] + 40 + k * 26;
-    if (Math.abs(by) <= 1) return;
-    const start = { transform: `translateY(${by}px)` };
-    slides.push(node.animate([start, { transform: "none" }], { duration: 740, easing: EASE }));
-  });
+  if (s.view !== "month" || from === "month" || calm()) return;
+  find(".shell .mo")?.animate(
+    [
+      { opacity: 0, transform: "translateY(66px)" },
+      { opacity: 1, transform: "none" },
+    ],
+    {
+      duration: 620,
+      easing: EASE,
+    },
+  );
 }
 
 const HEART = `<svg class="hrt" viewBox="0 0 24 24" width="100%" height="100%"><path d="${ICONS.heart}"></path></svg>`;

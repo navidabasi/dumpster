@@ -107,7 +107,7 @@ export function Viewer({ dump, at, theme }: { dump: Dump; at: number; theme: The
               </button>
               {photos.map((each, k) => {
                 const on = k === at;
-                const ring = on ? `0 0 0 3px ${theme.page ? "#fefef2" : "#8ceacb"}` : "0 5px 12px rgba(10,4,10,.4)";
+                const ring = on ? `0 0 0 3px ${theme.theatre ? "#fefef2" : "#8ceacb"}` : "0 5px 12px rgba(10,4,10,.4)";
                 return (
                   <button
                     key={each.path}

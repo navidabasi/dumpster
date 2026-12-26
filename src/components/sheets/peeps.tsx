@@ -2,7 +2,7 @@
 
 /** Drawn with Open Peeps by Pablo Stanley, https://www.openpeeps.com (CC0). The files are in public/peeps. */
 const PEEPS =
-  "afro bangs beanie bun beard hijab glasses long turban silver-bun twists bald curls pomp braids bob hat silver mohawk shades waves goatee sleepy bear".split(
+  "afro bangs beanie bun beard hijab glasses long turban silver-bun twists bald curls pomp braids bob hat silver mohawk shades waves goatee sleepy bear knots topknot buns rows dreads tall silver-waves cloud fringe wavy ginger side reader pink spikes shiny monk fade buzz undercut quiff captain curl locs".split(
     " ",
   );
 

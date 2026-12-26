@@ -16,7 +16,7 @@ type Wax = {
 };
 
 export type Aim =
-  | { kind: "land" }
+  | { kind: "land"; sec: (card: number) => void }
   | { kind: "theatre"; lead: boolean; sec: (card: number) => void }
   | {
       kind: "wax";
@@ -33,8 +33,8 @@ export type Aim =
       front: Wax;
       lava: readonly (readonly number[])[];
       free: readonly (readonly number[])[];
-      pool: number;
       lead: boolean;
+      sec: (card: number) => void;
     };
 
 export type StageHandle = {
@@ -49,8 +49,4 @@ export type StageHandle = {
   stop(): void;
 };
 
-export function mount(
-  root: HTMLElement,
-  canvas: HTMLCanvasElement,
-  look: (width: number, height: number) => Aim,
-): StageHandle;
+export function mount(root: HTMLElement, look: (width: number, height: number) => Aim): StageHandle;

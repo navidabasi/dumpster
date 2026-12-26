@@ -4,7 +4,7 @@ import type { StageHandle } from "@/lib/stage";
 export const rig: {
   root: HTMLElement | null;
   stage: StageHandle | null;
-  /** The default theme is one long page: 0 is the composer, 1 the newest dump, and so on. */
+  /** Where the page is: 0 is the composer, 1 the newest dump, and so on. */
   section: number;
 } = { root: null, stage: null, section: 0 };
 

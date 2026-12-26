@@ -5,6 +5,7 @@ import { getState, shown, useApp } from "@/state/store";
 import { LightCalendar } from "./calendar";
 import { LightComposer } from "./composer";
 import { Entry } from "./entry";
+import { Tabs } from "../tabs";
 import { LightHeader } from "./header";
 
 /** The themes that are one long page: in the light, prints, and both by day. */
@@ -33,6 +34,7 @@ export function LightTheme({ theme, away }: { theme: Theme; away: boolean }) {
           <section className="endSpacer" />
         </main>
         {month ? <LightCalendar print={print} /> : null}
+        <Tabs />
       </div>
     </>
   );
@@ -42,7 +44,7 @@ function Dumps({ print }: { print: boolean }) {
   const dumps = useApp((s) => s.dumps);
   const sift = useApp((s) => s.sift);
   const loading = useApp((s) => s.account !== null && !s.loaded);
-  const list = useMemo(() => shown({ dumps, sift, theme: "in the light", view: "timeline" }), [dumps, sift]);
+  const list = useMemo(() => shown({ dumps, sift }), [dumps, sift]);
 
   if (!list.length) {
     return (

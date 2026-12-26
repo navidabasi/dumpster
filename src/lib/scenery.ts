@@ -3,7 +3,7 @@ import type { ThemeName } from "./themes";
 
 type Rgb = readonly [number, number, number];
 type WaxAim = Extract<Aim, { kind: "wax" }>;
-type WaxLook = Omit<WaxAim, "lava" | "free" | "pool" | "lead">;
+type WaxLook = Omit<WaxAim, "lava" | "free" | "lead" | "sec">;
 
 // where the lava sits, as shares of the screen: x, y, rx, ry, pace
 const LAVA = [
@@ -118,7 +118,6 @@ const WAX: Partial<Record<ThemeName, WaxLook>> = {
 type Scene = {
   theme: ThemeName;
   month: boolean;
-  writing: boolean;
   /** The photo viewer is open. */
   viewing: boolean;
   /** The sign-up page is open; it always sits in the default theme's light. */
@@ -126,13 +125,9 @@ type Scene = {
 };
 
 /** What the motion engine should draw right now. */
-export function aimFor(
-  { theme, month, writing, viewing, gate }: Scene,
-  width: number,
-  sec: (card: number) => void,
-): Aim {
+export function aimFor({ theme, month, viewing, gate }: Scene, width: number, sec: (card: number) => void): Aim {
   const wax = WAX[theme];
-  if (theme === "landfill" && !gate) return { kind: "land" };
+  if (theme === "landfill" && !gate) return { kind: "land", sec };
   if (gate || !wax) return { kind: "theatre", lead: true, sec };
   const phone = width <= 760;
   const dim = month ? (wax.spot < 1 ? 0.6 : 0.4) : 1;
@@ -143,8 +138,8 @@ export function aimFor(
     lava: phone ? LAVA_ON_PHONES : LAVA,
     free: LOOSE,
     fs: phone || (month && !viewing) ? 0 : wax.fs,
-    pool: viewing ? 0 : phone ? 74 : writing ? 96 : 0,
     lead: true,
+    sec,
     front: { ...wax.front, k: month ? (phone ? 9 : 34) : wax.front.k },
   };
 }

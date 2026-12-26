@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Account, Dump, Folder, PhotoFile, Profile } from "@/data/types";
 import { isoDay } from "@/lib/dates";
-import { DEFAULT_THEME, type ThemeName, THEMES } from "@/lib/themes";
+import { DEFAULT_THEME, type ThemeName } from "@/lib/themes";
 
 export type View = "write" | "timeline" | "month";
 export type Dialog = "search" | "profile" | "folder" | "confirm";
@@ -85,7 +85,7 @@ export type State = {
   ym: readonly [number, number];
   pickDay: string;
   selecting: boolean;
-  /** Ticked dump ids in the default theme, ticked days in the others. */
+  /** Ticked dump ids in the theatre themes, ticked days in the others. */
   chosen: Record<string, boolean>;
 
   /** The photo open in the viewer. */
@@ -169,12 +169,9 @@ export function useApp<T>(pick: (state: State) => T): T {
 
 // ---- questions several parts ask
 
-export const isPage = (s: Pick<State, "theme">): boolean => THEMES[s.theme].page;
-
 /** The dumps the timeline is showing, after the favorites or folder filter. */
-export function shown(s: Pick<State, "sift" | "dumps" | "theme" | "view">): Dump[] {
-  const { sift, dumps } = s;
-  if (!sift || (!isPage(s) && s.view !== "timeline")) return dumps;
+export function shown({ sift, dumps }: Pick<State, "sift" | "dumps">): Dump[] {
+  if (!sift) return dumps;
   return dumps.filter((dump) => (sift === "fav" ? dump.fav : dump.folderId === sift));
 }
 
