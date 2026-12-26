@@ -81,6 +81,18 @@ for (const theme of ["in the light", "spotlight", "wax", "landfill"]) {
   });
 }
 
+test("the tabs fill the bottom edge before and after signing up", async ({ app, page }) => {
+  await app.open();
+  const bar = () => app.tabs.evaluate((node) => node.getBoundingClientRect().toJSON());
+  for (const theme of ["in the light", "wax", "landfill"]) {
+    await app.pickTheme(theme);
+    expect(await bar(), theme).toMatchObject({ left: 0, right: 390, bottom: 844 });
+  }
+  await page.getByRole("button", { name: "sign up" }).first().click();
+  await app.signUp();
+  expect(await bar()).toMatchObject({ left: 0, right: 390, bottom: 844 });
+});
+
 test("the page goes back to its place when the keyboard leaves", async ({ app, page }) => {
   await app.withDumps("one");
   await app.pickTheme("wax");

@@ -212,8 +212,10 @@ html[data-booting] * {
   left: 92px;
   top: calc(21px + var(--sat));
 }
-.dz .glowShell:has(.signUpB) .tabs {
-  left: 122px;
+@container (min-width: 761px) {
+  .dz .glowShell:has(.signUpB) .tabs {
+    left: 122px;
+  }
 }
 .dz .o .tabs {
   right: 112px;

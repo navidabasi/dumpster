@@ -7,7 +7,7 @@ import { Icon } from "../icon";
 import { Face } from "../photos";
 import { Tabs } from "../tabs";
 import { GlowEntry } from "./entry";
-import { Layer, LayerNote, ROCK } from "./layers";
+import { Edge, Layer, LayerNote, ROCK } from "./layers";
 import { GlowMonth } from "./month";
 import { Cord, GlowWrite } from "./write";
 
@@ -26,7 +26,9 @@ export function GlowTheme({ theme, away }: { theme: Theme; away: boolean }) {
           <div className="wall" data-wall="1" aria-hidden="true" style={{ opacity: theme.lamp }} />
           <GlowWrite theme={theme} wax={wax} land={land} />
           <Dumps theme={theme} wax={wax} land={land} />
-          <section className="endSpacer" style={land ? { background: ROCK } : undefined} />
+          <section className="endSpacer" style={land ? { background: ROCK } : undefined}>
+            {land ? <Edge seed={5} fill={ROCK} /> : null}
+          </section>
         </div>
       </main>
       {month ? <GlowMonth theme={theme} /> : null}

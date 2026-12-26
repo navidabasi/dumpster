@@ -17,7 +17,7 @@ const wordSize = (text: string): CSSProperties => ({
   fontSize: blobSize(text.length, true),
 });
 
-function Edge({ seed, fill }: { seed: number; fill: string }) {
+export function Edge({ seed, fill }: { seed: number; fill: string }) {
   return (
     <svg className="edge" aria-hidden="true" preserveAspectRatio="none">
       <path data-edge={(seed % 7) + 1} fill={fill} />

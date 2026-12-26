@@ -163,6 +163,7 @@
   padding-bottom: 50px;
 }
 .dz .endSpacer {
+  position: relative;
   /* so tall that the last dump can come all the way up */
   min-height: calc(var(--H) - 380px);
 }
