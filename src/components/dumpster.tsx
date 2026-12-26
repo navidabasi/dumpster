@@ -25,10 +25,11 @@ import { Gate } from "./gate";
 import { GlowTheme } from "./glow/glow-theme";
 import { Sky } from "./glow/sky";
 import { LightTheme } from "./light/light-theme";
+import { MenuCard } from "./menu-card";
 import { GlowSheet } from "./sheets/glow-sheet";
 import { LightSheet } from "./sheets/light-sheet";
-import { SideMenu } from "./side-menu";
 import { Sift } from "./sift";
+import { ThemeCard } from "./theme-card";
 import { Viewer } from "./viewer";
 
 const varsOf = (theme: Theme, tab: number, dir: number): CSSProperties =>
@@ -68,7 +69,6 @@ export function Dumpster() {
   const name = useApp((s) => s.theme);
   const view = useApp((s) => s.view);
   const dir = useApp((s) => s.dir);
-  const menu = useApp((s) => s.pop === "menu");
   const some = useApp((s) => s.dumps.length > 0);
   const sheet = useApp((s) => s.sheet);
   const gate = useApp((s) => s.gate);
@@ -91,7 +91,6 @@ export function Dumpster() {
     theme.cls,
     theme.day ? "day" : "",
     view === "timeline" && some ? "sifted" : "",
-    menu ? "menuOn" : "",
   ];
   return (
     <div ref={root} className={classes.filter(Boolean).join(" ")} style={varsOf(theme, TAB[view], dir)}>
@@ -101,8 +100,9 @@ export function Dumpster() {
       <Sift />
       <div className="ghosts" aria-hidden="true" />
       <div className="fx" aria-hidden="true" />
-      {sheet ? theme.page ? <LightSheet sheet={sheet} /> : <GlowSheet sheet={sheet} /> : null}
-      <SideMenu />
+      {sheet && sheet !== "looks" ? theme.page ? <LightSheet sheet={sheet} /> : <GlowSheet sheet={sheet} /> : null}
+      <MenuCard />
+      <ThemeCard />
       {gate ? <Gate mode={gate} /> : null}
       {viewing ? <Viewer dump={dump} at={photo} theme={theme} /> : null}
       <Notice />

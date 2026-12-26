@@ -10,7 +10,7 @@ import { ask, go, say } from "./nav";
 import { forgetPhotos } from "./photos";
 import { calm, rig } from "./rig";
 import { getState, setState, subscribe } from "./store";
-import { adoptTheme } from "./theme";
+import { adoptTheme, letChoose, stillPicking } from "./theme";
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -50,7 +50,7 @@ function arrive(account: Account | null): void {
     if (isWaiting()) setState({ gate: "up", owe: true });
     return;
   }
-  setState({ ready: true, account, loaded: false });
+  setState({ ready: true, account, loaded: false, picking: stillPicking(account.uid) });
   let first = true;
   void backend().then((b) => {
     if (getState().account?.uid !== account.uid) return;
@@ -90,6 +90,7 @@ function leave(): void {
     draft: [],
     draftFav: false,
     draftFolder: null,
+    picking: false,
     phase: "idle",
     fresh: null,
     view: "write",
@@ -135,6 +136,7 @@ export async function enter(
         : how.mode === "up"
           ? await b.signUp(how.email, how.password)
           : await b.signIn(how.email, how.password);
+    if (entered.isNew) letChoose(entered.account.uid);
     if (getState().gate) void greet(entered);
     return null;
   } catch (error) {

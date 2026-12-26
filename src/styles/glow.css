@@ -486,19 +486,6 @@
   font-size: 18px;
   line-height: 1.45;
 }
-.dz .lookGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr));
-  gap: 20px 18px;
-}
-.dz .lookPick {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: left;
-  font-size: 18px;
-  font-weight: 700;
-}
 .dz .glowSearch {
   flex: none;
   height: 56px;

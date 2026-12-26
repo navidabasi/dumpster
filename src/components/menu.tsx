@@ -2,6 +2,7 @@ import type { IconName } from "@/lib/icons";
 import { askSignOut, openGate } from "@/state/account";
 import { goMonth, goTimeline, goWrite, showSift } from "@/state/nav";
 import { setState, useApp } from "@/state/store";
+import { Key } from "./buttons";
 
 type MenuRow = {
   name: string;
@@ -13,11 +14,34 @@ type MenuRow = {
   far?: boolean;
 };
 
-export const openThemes = () => setState({ pop: null, sheet: "looks" });
+const HINT = "your theme lives up here. change it any time.";
+
+const openThemes = () => setState({ pop: null, sheet: "looks" });
+
+/** The way to the themes. Lit when the menu opened to point it out. */
+export function ThemeKey({ size }: { size?: number }) {
+  const hint = useApp((s) => s.pop === "hint");
+  return (
+    <Key
+      label="Change the theme"
+      icon="theme"
+      size={size}
+      className={hint ? "lit" : ""}
+      aria-description={hint ? HINT : undefined}
+      autoFocus={hint}
+      data-first={hint || undefined}
+      onClick={openThemes}
+    />
+  );
+}
+
+export function ThemeHint() {
+  return useApp((s) => s.pop === "hint") ? <p className="themeHint">{HINT}</p> : null;
+}
 
 /** What is in the menu, for the dropdown and the slide menu alike. */
 export function useMenu(): { open: boolean; rows: MenuRow[]; toggle: () => void } {
-  const open = useApp((s) => s.pop === "menu");
+  const open = useApp((s) => s.pop === "menu" || s.pop === "hint");
   const view = useApp((s) => s.view);
   const sift = useApp((s) => s.sift);
   const signed = useApp((s) => s.account !== null);

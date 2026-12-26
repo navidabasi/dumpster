@@ -90,6 +90,7 @@ test("Google signs in and greets, and coming back is a welcome back", async ({ a
   await expect(app.gate).toBeHidden({ timeout: 15_000 });
   await app.dump("one for later");
   await expect(app.lit).toContainText("one for later");
+  await app.keepTheme();
   await app.menu("sign out");
   await page.locator(".topBar").getByRole("button", { name: "sign up" }).click();
   await app.gate.getByRole("button", { name: "Continue with Google" }).click();

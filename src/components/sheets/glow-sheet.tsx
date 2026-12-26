@@ -2,23 +2,20 @@ import type { ReactNode } from "react";
 import { IMAGE_TYPES } from "@/data/types";
 import { shortDate } from "@/lib/dates";
 import { cut, plural } from "@/lib/text";
-import { THEME_PICTURES } from "@/lib/themes";
-import { pickTheme } from "@/state/theme";
 import { closeSheet } from "@/state/nav";
-import { displayName, setState, type Sheet, useApp } from "@/state/store";
+import { displayName, setState, type Dialog, useApp } from "@/state/store";
 import { Key } from "../buttons";
 import { Icon } from "../icon";
 import { initialOf } from "../photos";
 import { useDialog } from "./dialog";
 import { FolderBody, folderTitle } from "./folder-body";
 import { FacePreview } from "./light-sheet";
-import { ThemePicture } from "./theme-picture";
 import { Unfold } from "./unfold";
 import { useProfile } from "./use-profile";
 import { useSearch } from "./use-search";
 
 /** The dialogs of spotlight, lights on, wax and landfill. */
-export function GlowSheet({ sheet }: { sheet: Sheet }) {
+export function GlowSheet({ sheet }: { sheet: Dialog }) {
   const search = sheet === "search";
   return (
     <div
@@ -31,12 +28,10 @@ export function GlowSheet({ sheet }: { sheet: Sheet }) {
   );
 }
 
-function Body({ sheet }: { sheet: Sheet }) {
+function Body({ sheet }: { sheet: Dialog }) {
   switch (sheet) {
     case "search":
       return <Search />;
-    case "looks":
-      return <Looks />;
     case "profile":
       return <Profile />;
     case "folder":
@@ -64,35 +59,6 @@ function Panel({ title, wide = false, children }: { title: string; wide?: boolea
       </div>
       {children}
     </section>
-  );
-}
-
-function Looks() {
-  const theme = useApp((s) => s.theme);
-  return (
-    <Panel title="pick a theme" wide>
-      <div className="lookGrid">
-        {THEME_PICTURES.map((picture) => {
-          const on = theme === picture.name;
-          return (
-            <button
-              key={picture.name}
-              type="button"
-              className="lookPick"
-              onClick={() => pickTheme(picture.name)}
-              aria-pressed={on}
-            >
-              <ThemePicture
-                picture={picture}
-                radius="18px"
-                ring={on ? "0 0 0 4px var(--panel), 0 0 0 8px var(--pInk)" : "none"}
-              />
-              {picture.name}
-            </button>
-          );
-        })}
-      </div>
-    </Panel>
   );
 }
 
@@ -155,7 +121,7 @@ function Profile() {
   return (
     <Panel title="profile">
       <div className="faceRow">
-        <span className="sideFace sheetFace" aria-hidden="true">
+        <span className="riseFace sheetFace" aria-hidden="true">
           {photo ? <FacePreview url={photo} /> : initialOf(name || known)}
         </span>
         <label className="key fileKey" title="Change your photo">

@@ -2,22 +2,20 @@ import type { ReactNode } from "react";
 import { IMAGE_TYPES } from "@/data/types";
 import { longDate } from "@/lib/dates";
 import { cut } from "@/lib/text";
-import { THEME_PICTURES, THEMES } from "@/lib/themes";
-import { pickTheme } from "@/state/theme";
+import { THEMES } from "@/lib/themes";
 import { closeSheet } from "@/state/nav";
-import { displayName, folderName, setState, type Sheet, useApp } from "@/state/store";
+import { displayName, folderName, setState, type Dialog, useApp } from "@/state/store";
 import { Key } from "../buttons";
 import { Icon } from "../icon";
 import { initialOf } from "../photos";
 import { useDialog } from "./dialog";
 import { FolderBody, folderTitle } from "./folder-body";
-import { ThemePicture } from "./theme-picture";
 import { Unfold } from "./unfold";
 import { useProfile } from "./use-profile";
 import { useSearch } from "./use-search";
 
 /** The dialogs of the default theme. */
-export function LightSheet({ sheet }: { sheet: Sheet }) {
+export function LightSheet({ sheet }: { sheet: Dialog }) {
   const { day } = THEMES[useApp((s) => s.theme)];
   return (
     <div className={day ? "o day" : "o"} style={{ position: "static" }}>
@@ -31,12 +29,10 @@ export function LightSheet({ sheet }: { sheet: Sheet }) {
   );
 }
 
-function Body({ sheet }: { sheet: Sheet }) {
+function Body({ sheet }: { sheet: Dialog }) {
   switch (sheet) {
     case "search":
       return <Search />;
-    case "looks":
-      return <Looks />;
     case "profile":
       return <Profile />;
     case "folder":
@@ -119,28 +115,6 @@ function Search() {
         </div>
       </Unfold>
     </section>
-  );
-}
-
-function Looks() {
-  const theme = useApp((s) => s.theme);
-  return (
-    <Card title="theme" className="modalCard themeCard">
-      <div className="themeGrid">
-        {THEME_PICTURES.map((picture) => (
-          <button
-            key={picture.name}
-            type="button"
-            className="themePick"
-            onClick={() => pickTheme(picture.name)}
-            aria-pressed={theme === picture.name}
-          >
-            <ThemePicture picture={picture} radius="12px" />
-            {picture.name}
-          </button>
-        ))}
-      </div>
-    </Card>
   );
 }
 

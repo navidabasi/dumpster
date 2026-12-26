@@ -40,7 +40,7 @@ function GlowHeader({ theme }: { theme: Theme }) {
   const view = useApp((s) => s.view);
   const ready = useApp((s) => s.ready);
   const signed = useApp((s) => s.account !== null);
-  const menu = useApp((s) => s.pop === "menu");
+  const menu = useApp((s) => s.pop === "menu" || s.pop === "hint");
   return (
     <header className="top">
       <div className="topLeft">

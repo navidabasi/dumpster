@@ -1,6 +1,7 @@
 import { backend } from "@/data";
 import { readTheme, type SavedTheme, THEME_KEY } from "@/lib/theme-storage";
 import { type ThemeName, THEMES } from "@/lib/themes";
+import { calm } from "./rig";
 import { getState, setState } from "./store";
 
 /** The page behind the app, which shows around the notch and while loading, takes the theme's colour too. */
@@ -36,6 +37,37 @@ export function pickTheme(name: ThemeName): void {
     void backend()
       .then((b) => b.saveTheme(account.uid, name))
       .catch(() => {});
+}
+
+/** Which account still has to choose its theme. Stored, so closing the tab doesn't lose the question. */
+const NEW_KEY = "dumpster:new";
+
+export function letChoose(uid: string): void {
+  setState({ picking: true });
+  try {
+    localStorage.setItem(NEW_KEY, uid);
+  } catch {
+    // private browsing: asked in this tab or not at all
+  }
+}
+
+export function stillPicking(uid: string): boolean {
+  try {
+    return localStorage.getItem(NEW_KEY) === uid;
+  } catch {
+    return false;
+  }
+}
+
+/** Chosen: once the card is down, the menu opens to show where the themes live from now on. */
+export function donePicking(): void {
+  setState({ sheet: null });
+  try {
+    localStorage.removeItem(NEW_KEY);
+  } catch {
+    // nothing was stored either
+  }
+  setTimeout(() => getState().picking && setState({ picking: false, pop: "hint" }), calm() ? 0 : 320);
 }
 
 /** The account remembers a theme from another device. */

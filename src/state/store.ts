@@ -4,7 +4,9 @@ import { isoDay } from "@/lib/dates";
 import { DEFAULT_THEME, type ThemeName, THEMES } from "@/lib/themes";
 
 export type View = "write" | "timeline" | "month";
-export type Sheet = "looks" | "search" | "profile" | "folder" | "confirm";
+export type Dialog = "search" | "profile" | "folder" | "confirm";
+/** "looks" is the card with the themes. */
+export type Sheet = Dialog | "looks";
 
 /** A question before something is thrown away. */
 export type Ask = {
@@ -36,7 +38,8 @@ export type State = {
 
   sheet: Sheet | null;
   ask: Ask | null;
-  pop: "menu" | "month" | "year" | null;
+  /** "hint" is the menu, opened to show someone new where the themes are. */
+  pop: "menu" | "hint" | "month" | "year" | null;
   /** The year the month picker is on. */
   pickY: number;
   query: string;
@@ -58,6 +61,9 @@ export type State = {
   owe: boolean;
   /** Just signed in: the greeting is showing. */
   hello: { isNew: boolean } | null;
+
+  /** A new account that has not chosen its theme yet. */
+  picking: boolean;
 
   text: string;
   draft: DraftPhoto[];
@@ -114,6 +120,7 @@ const initial: State = {
   gone: false,
   owe: false,
   hello: null,
+  picking: false,
   text: "",
   draft: [],
   draftFav: false,

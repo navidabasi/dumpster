@@ -165,28 +165,6 @@
     filter: blur(3px);
   }
 }
-.o .themeCard {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-.o .themeGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 14px;
-  overflow: auto;
-  padding: 3px;
-}
-.o .themePick {
-  display: grid;
-  gap: 8px;
-  text-align: left;
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-.o .themePick[aria-pressed="true"] > span:first-child {
-  box-shadow:
-    0 0 0 2px #fdf8ee,
-    0 0 0 4px #2f272b;
-}
 .o .searchResults {
   scrollbar-width: thin;
   scrollbar-color: rgba(47, 39, 43, 0.35) transparent;
@@ -199,9 +177,6 @@
     padding: 76px 14px 30px;
     scrollbar-width: none;
     scrollbar-gutter: auto;
-  }
-  .o .themeGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .orig .vb {
@@ -1317,9 +1292,6 @@
   .o.skPrint .gridCard {
     min-height: 270px;
   }
-  .o .themeGrid {
-    max-height: 52cqh;
-  }
   .o.skPrint .cardGrid {
     gap: 20px;
   }
@@ -1526,20 +1498,11 @@
   font-size: 15.5px;
   opacity: 0.8;
 }
-.orig .sideFace {
+.orig .riseFace {
   background: #f6ead8;
   color: #2a1a14;
 }
-.orig.day .sideFace {
+.orig.day .riseFace {
   background: #2a1d27;
   color: #fff8f2;
-}
-.o .themeGrid {
-  scrollbar-width: none;
-}
-@container (max-width:480px) {
-  .o .themeGrid {
-    max-height: 66cqh;
-    max-height: calc(var(--H) * 0.68);
-  }
 }

@@ -77,7 +77,7 @@ for (const theme of [...PAGES, ...GLOWING]) {
     await page.waitForTimeout(600);
     expect(new Set(seen).size).toBe(1);
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await page.locator(".menuTop .key:visible, .side.open .sideKeys .key:visible").first().click();
+    await page.locator(".menuTop .key:visible, .rise.open .riseKeys .key:visible").first().click();
     await expect(app.sheet.getByRole("button", { name: theme, exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 }
@@ -103,7 +103,38 @@ test("without motion everything still works", async ({ app, page }) => {
   await app.dump("calm");
   await app.signUp();
   await expect(app.lit).toContainText("calm");
+  await app.keepTheme();
   await app.pickTheme("landfill");
   await page.locator(".tabs").getByRole("button", { name: "timeline" }).click();
   await expect(page.locator(".dug")).toContainText("calm");
+});
+
+test("new people pick a theme after their first dump, and see where to find it again", async ({ app, page }) => {
+  await app.open();
+  await app.dump("the very first");
+  await app.signUp();
+  await expect(app.lit).toContainText("the very first", { timeout: 15_000 });
+  await expect(app.sheet).toHaveAccessibleName("pick a theme");
+
+  // the tab closes before they chose: they are asked again, and it is the page above that changes
+  await page.reload();
+  await expect(app.sheet).toHaveAccessibleName("pick a theme");
+  await app.sheet.getByRole("button", { name: "landfill" }).click();
+  await expect(page.getByRole("button", { name: "the very first" })).toBeVisible();
+  await app.sheet.getByRole("button", { name: "daylight", exact: true }).click();
+  await expect(page.locator(".shell.day")).toBeVisible();
+  await app.sheet.getByRole("button", { name: "keep this one" }).click();
+
+  await expect(page.locator(".menuPanel")).toContainText("your theme lives up here.");
+  const key = page.locator(".menuPanel").getByRole("button", { name: "Change the theme" });
+  await expect(key).toBeFocused();
+  await key.click();
+  await expect(app.sheet.getByRole("button", { name: "Close" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.reload();
+  await expect(app.lit.or(app.box).first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(app.sheet).toHaveCount(0);
+  await expect(page.locator(".shell.day")).toBeVisible();
 });

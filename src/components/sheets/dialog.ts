@@ -4,13 +4,14 @@ const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), textare
 
 /**
  * Keeps the keyboard inside a dialog and gives focus back when it closes. Something marked
- * `data-first` gets focus when it opens; otherwise the dialog itself does.
+ * `data-first` gets focus when it opens; otherwise the dialog itself does. Dialogs that stay on
+ * the page while closed say when they are open.
  */
-export function useDialog<T extends HTMLElement>(): RefObject<T | null> {
+export function useDialog<T extends HTMLElement>(open = true): RefObject<T | null> {
   const ref = useRef<T>(null);
   useEffect(() => {
     const node = ref.current;
-    if (!node) return;
+    if (!node || !open) return;
     const before = document.activeElement;
     (node.querySelector<HTMLElement>("[data-first]") ?? node).focus({ preventScroll: true });
 
@@ -28,8 +29,10 @@ export function useDialog<T extends HTMLElement>(): RefObject<T | null> {
     node.addEventListener("keydown", onKey);
     return () => {
       node.removeEventListener("keydown", onKey);
-      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+      const at = document.activeElement;
+      const free = !at || at === document.body || node.contains(at);
+      if (free && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
-  }, []);
+  }, [open]);
   return ref;
 }

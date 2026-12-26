@@ -61,7 +61,7 @@ html[data-booting] * {
   object-fit: cover;
   border-radius: inherit;
 }
-.dz .sideName {
+.dz .riseName {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -249,10 +249,6 @@ html[data-booting] * {
   border: 0 solid transparent;
   border-top-width: var(--sat);
   border-bottom-width: var(--sab);
-}
-.dz .sideIn {
-  padding-top: calc(12px + var(--sat));
-  padding-bottom: calc(22px + var(--sab));
 }
 .dz .vdock {
   bottom: var(--sab);

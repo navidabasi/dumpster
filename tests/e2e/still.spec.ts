@@ -8,7 +8,7 @@ const pushed = (page: Page) =>
   page.evaluate(() => {
     const parts = [document.documentElement, document.body, document.querySelector(".dz")!];
     for (const part of parts) part.scrollBy({ left: 200, behavior: "instant" });
-    document.querySelector(".sideRow")?.scrollIntoView({ behavior: "instant", inline: "center", block: "nearest" });
+    document.querySelector(".riseRow")?.scrollIntoView({ behavior: "instant", inline: "center", block: "nearest" });
     document.querySelector(".dz")!.scrollBy({ top: 200, behavior: "instant" });
     return parts.flatMap((part) => [part.scrollLeft, part.scrollTop]);
   });

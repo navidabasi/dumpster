@@ -56,15 +56,23 @@ export class App {
   /** From the menu, which is a dropdown or slides in from the side. */
   async menu(name: string): Promise<void> {
     await this.page.getByRole("button", { name: "Menu", exact: true }).click();
-    await this.page.locator(".menuItem:visible, .side.open .sideRow:visible").filter({ hasText: name }).first().click();
+    await this.page.locator(".menuItem:visible, .rise.open .riseRow:visible").filter({ hasText: name }).first().click();
   }
 
   async pickTheme(name: string): Promise<void> {
     await this.page.getByRole("button", { name: "Menu", exact: true }).click();
-    await this.page.locator(".menuTop .key:visible, .side.open .sideKeys .key:visible").first().click();
+    await this.page.locator(".menuTop .key:visible, .rise.open .riseKeys .key:visible").first().click();
     await this.sheet.getByRole("button", { name, exact: true }).click();
     await this.page.keyboard.press("Escape");
     await expect(this.sheet).toHaveCount(0);
+  }
+
+  /** New accounts choose a theme after their first dump. Keeps the one that is on, and closes the menu that follows. */
+  async keepTheme(): Promise<void> {
+    await this.sheet.getByRole("button", { name: "keep this one" }).click();
+    await expect(this.page.locator(".themeHint:visible")).toBeVisible();
+    await this.page.keyboard.press("Escape");
+    await expect(this.page.locator(".themeHint:visible")).toHaveCount(0);
   }
 
   /** Signs up and puts dumps in, dated today unless given a day. The first one ends up newest. */
@@ -73,6 +81,7 @@ export class App {
     await this.page.getByRole("button", { name: "sign up" }).first().click();
     await this.signUp();
     await this.page.evaluate(async (list) => {
+      localStorage.removeItem("dumpster:new"); // has chosen a theme already
       const db = await new Promise<IDBDatabase>((resolve) => {
         const request = indexedDB.open("dumpster-local");
         request.onsuccess = () => resolve(request.result);

@@ -1,8 +1,7 @@
 import { openGate } from "@/state/account";
 import { go, scrollToSection } from "@/state/nav";
 import { displayName, getState, setState, useApp } from "@/state/store";
-import { Key } from "../buttons";
-import { openThemes, useMenu } from "../menu";
+import { ThemeHint, ThemeKey, useMenu } from "../menu";
 import { Icon } from "../icon";
 import { Face } from "../photos";
 
@@ -50,7 +49,7 @@ function toTop() {
   scrollToSection(false, 0);
 }
 
-/** The menu on wide screens. Phones get the one that slides in; see side-menu.tsx. */
+/** The menu on wide screens. Phones get the one that rises; see menu-card.tsx. */
 function DropMenu() {
   const { open, rows, toggle } = useMenu();
   const who = useApp((s) => (s.account ? displayName(s) : "menu"));
@@ -65,8 +64,9 @@ function DropMenu() {
         <div className="menuPanel">
           <div className="menuTop">
             <span>{who}</span>
-            <Key label="Change the theme" icon="theme" onClick={openThemes} />
+            <ThemeKey />
           </div>
+          <ThemeHint />
           {rows.map((row) => (
             <button
               key={row.name}

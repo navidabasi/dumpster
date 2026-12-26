@@ -2,6 +2,7 @@ import { isoDay } from "@/lib/dates";
 import { afterMove, beforeMove } from "./motion";
 import { calm, find, frame, rig } from "./rig";
 import { type Ask, getState, isPage, setState, shown, type State, type View } from "./store";
+import { donePicking } from "./theme";
 
 const ORDER: Record<View, number> = { write: 0, timeline: 1, month: 2 };
 
@@ -133,6 +134,7 @@ export function onTimelineWheel({ target, deltaY }: WheelEvent): void {
 let finger: { x: number; y: number; inside: boolean } | null = null;
 
 export function onTouchStart({ touches, target }: TouchEvent): void {
+  if (target instanceof Element && target.closest(".rise")) return; // dragging a card, not the timeline
   const [touch] = touches;
   const inside = scrollsInside(target, 1) || scrollsInside(target, -1);
   finger = touches.length === 1 ? { x: touch.clientX, y: touch.clientY, inside } : null;
@@ -240,6 +242,8 @@ export function move(by: number): void {
 export const ask = (question: Ask): void => setState({ sheet: "confirm", ask: question });
 
 export function closeSheet(): void {
+  const { sheet, picking } = getState();
+  if (sheet === "looks" && picking) return donePicking();
   setState(({ ask: question }) =>
     question?.back ? { sheet: question.back, ask: null } : { sheet: null, ask: null, query: "", filing: null },
   );
