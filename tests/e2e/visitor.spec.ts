@@ -111,3 +111,7 @@ test("photos of the wrong kind are turned away, and five is the most", async ({ 
   await page.reload();
   await expect(page.locator(".pen .snap")).toHaveCount(4);
 });
+
+test("nobody gets a photo without signing in", async ({ page }) => {
+  expect((await page.request.get("/files/users/mia/avatar/a.png")).status()).toBe(401);
+});

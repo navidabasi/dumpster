@@ -1,8 +1,8 @@
-// Runs the Supabase to Firebase copy against small stand-ins for both. No network, no real data.
+// Runs the copy from Supabase to Firebase and R2 against small stand-ins for all three. No network, no real data.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, before, beforeEach, it } from "node:test";
-import { firebaseTarget, migrate, supabaseSource } from "../scripts/migrate-from-supabase.mjs";
+import { migrate, newTarget, supabaseSource } from "../scripts/migrate-from-supabase.mjs";
 
 const KEY = "service-key";
 const MIA = "11111111-1111-4111-8111-111111111111";
@@ -88,12 +88,12 @@ before(async () => {
 });
 after(() => server.close());
 
-/** Behaves like the parts of firebase-admin the script uses. */
+/** Behaves like the parts of firebase-admin and R2 the script uses. */
 function fakeFirebase() {
   const docs = new Map();
   const files = new Map();
   const users = new Map();
-  const target = firebaseTarget({
+  const target = newTarget({
     auth: {
       async getUserByEmail(email) {
         const found = users.get(email);
@@ -112,10 +112,8 @@ function fakeFirebase() {
       }),
     },
     bucket: {
-      file: (path) => ({
-        exists: async () => [files.has(path)],
-        save: async (bytes, options) => void files.set(path, { bytes, ...options }),
-      }),
+      head: async (path) => files.get(path) ?? null,
+      put: async (path, bytes, options) => void files.set(path, { bytes, ...options }),
     },
     timestamp: { fromDate: (date) => date.toISOString() },
   });
@@ -171,8 +169,7 @@ it("copies people, folders, dumps, photos and faces", async () => {
   assert.ok(!to.docs.has(`users/${MIA}/folders/f0`));
   const file = to.files.get(`users/${MIA}/dumps/e1/1-p2.png`);
   assert.equal(file.bytes.toString(), "png");
-  assert.equal(file.metadata.contentType, "image/png");
-  assert.ok(file.metadata.metadata.firebaseStorageDownloadTokens);
+  assert.equal(file.httpMetadata.contentType, "image/png");
 });
 
 it("does nothing twice", async () => {

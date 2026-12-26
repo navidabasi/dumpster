@@ -1,6 +1,6 @@
 // Runs after `next build`. Makes the Content-Security-Policy in out/_headers fit this exact build:
 // only the inline scripts Next.js wrote into the pages may run, and only your own Firebase auth
-// domain may be framed.
+// domain may be framed. Also tells worker/ which Firebase project to believe.
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import nextEnv from "@next/env";
@@ -28,4 +28,5 @@ if (after === before || !hashes.size) throw new Error("scripts/headers.mjs found
 if (longest > 2000) throw new Error(`A line in out/_headers is ${longest} characters long; Cloudflare allows 2000.`);
 
 await writeFile("out/_headers", after);
+await writeFile("out/project.txt", process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ?? "");
 console.log(`out/_headers: ${hashes.size} inline scripts allowed by hash.`);

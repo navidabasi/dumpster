@@ -1,9 +1,10 @@
-// One-off: copies people, folders, dumps, photos and faces from the old Supabase project to Firebase.
+// One-off: copies people, folders and dumps from the old Supabase project to Firebase, and photos and
+// faces to Cloudflare's R2.
 //
+//   npx wrangler login
 //   npm install --no-save firebase-admin
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
 //   GOOGLE_APPLICATION_CREDENTIALS=/somewhere/outside/the/repo/key.json \
-//   FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app \
 //   node scripts/migrate-from-supabase.mjs            only looks and counts
 //   node scripts/migrate-from-supabase.mjs --write    copies
 //
@@ -13,8 +14,7 @@
 // Safe to run again: whatever already arrived is skipped, so an interrupted run just continues.
 // Nothing in Supabase is changed. Old passwords can't be copied: people with a password use
 // "forgot your password?" once, people who used Google simply sign in with Google again.
-import { randomUUID } from "node:crypto";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX_BODY = 100_000;
@@ -65,8 +65,8 @@ export function supabaseSource({ url, key, fetch = globalThis.fetch }) {
   };
 }
 
-/** Writes to the new project through firebase-admin. */
-export function firebaseTarget({ auth, db, bucket, timestamp }) {
+/** Writes to Firebase through firebase-admin, and files to the R2 bucket. */
+export function newTarget({ auth, db, bucket, timestamp }) {
   return {
     async uidFor(user, name, write) {
       const found = await auth.getUserByEmail(user.email).catch((error) => {
@@ -92,17 +92,8 @@ export function firebaseTarget({ auth, db, bucket, timestamp }) {
     has: async (path) => (await db.doc(path).get()).exists,
     put: (path, data) => db.doc(path).set(data),
     time: (iso) => timestamp.fromDate(new Date(iso)),
-    hasFile: async (path) => (await bucket.file(path).exists())[0],
-    putFile: (path, bytes, type, name) =>
-      bucket.file(path).save(bytes, {
-        resumable: false,
-        metadata: {
-          contentType: type,
-          cacheControl: "private, max-age=604800, immutable",
-          contentDisposition: `attachment; filename="${name}"`,
-          metadata: { firebaseStorageDownloadTokens: randomUUID() },
-        },
-      }),
+    hasFile: async (path) => Boolean(await bucket.head(path)),
+    putFile: (path, bytes, type) => bucket.put(path, bytes, { httpMetadata: { contentType: type } }),
   };
 }
 
@@ -162,12 +153,7 @@ export async function migrate(source, target, { write = false, timezone, only, l
           `${user.email}, profile photo`,
           () => target.hasFile(path),
           async () =>
-            target.putFile(
-              path,
-              (await source.file("profile-photos", profile.avatar_path)).bytes,
-              type,
-              `me.${TYPES[type]}`,
-            ),
+            target.putFile(path, (await source.file("profile-photos", profile.avatar_path)).bytes, type),
         );
         if (ok) avatarPath = path;
       }
@@ -221,7 +207,7 @@ export async function migrate(source, target, { write = false, timezone, only, l
               const to = `${path}/${k}-${photo.id}.${TYPES[type]}`;
               if (!(await target.hasFile(to))) {
                 const { bytes } = await source.file("entry-photos", photo.storage_path);
-                await target.putFile(to, bytes, type, `dump-${date}-${k + 1}.${TYPES[type]}`);
+                await target.putFile(to, bytes, type);
                 sum.photos++;
               }
               photos.push({ path: to, type, size: Number(photo.size_bytes) });
@@ -257,35 +243,32 @@ export async function migrate(source, target, { write = false, timezone, only, l
 }
 
 async function main() {
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GOOGLE_APPLICATION_CREDENTIALS, FIREBASE_STORAGE_BUCKET } =
-    process.env;
-  const missing = Object.entries({
-    SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY,
-    GOOGLE_APPLICATION_CREDENTIALS,
-    FIREBASE_STORAGE_BUCKET,
-  })
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GOOGLE_APPLICATION_CREDENTIALS } = process.env;
+  const missing = Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GOOGLE_APPLICATION_CREDENTIALS })
     .filter(([, value]) => !value)
     .map(([key]) => key);
   if (missing.length) throw new Error(`set ${missing.join(", ")} first (see the top of this file)`);
   const option = (name) => process.argv.find((word) => word.startsWith(`--${name}=`))?.split("=")[1];
 
-  const [{ applicationDefault, initializeApp }, { getAuth }, { getFirestore, Timestamp }, { getStorage }] =
-    await Promise.all([
-      import("firebase-admin/app"),
-      import("firebase-admin/auth"),
-      import("firebase-admin/firestore"),
-      import("firebase-admin/storage"),
-    ]).catch(() => {
-      throw new Error("run this first: npm install --no-save firebase-admin");
-    });
-  initializeApp({ credential: applicationDefault(), storageBucket: FIREBASE_STORAGE_BUCKET });
+  const [{ applicationDefault, initializeApp }, { getAuth }, { getFirestore, Timestamp }] = await Promise.all([
+    import("firebase-admin/app"),
+    import("firebase-admin/auth"),
+    import("firebase-admin/firestore"),
+  ]).catch(() => {
+    throw new Error("run this first: npm install --no-save firebase-admin");
+  });
+  initializeApp({ credential: applicationDefault() });
+  const { getPlatformProxy } = await import("wrangler");
+  const cloudflare = await getPlatformProxy({
+    configPath: fileURLToPath(new URL("migrate.wrangler.jsonc", import.meta.url)),
+    persist: false,
+  });
 
   const sum = await migrate(
     supabaseSource({ url: SUPABASE_URL, key: SUPABASE_SERVICE_ROLE_KEY }),
-    firebaseTarget({ auth: getAuth(), db: getFirestore(), bucket: getStorage().bucket(), timestamp: Timestamp }),
+    newTarget({ auth: getAuth(), db: getFirestore(), bucket: cloudflare.env.FILES, timestamp: Timestamp }),
     { write: process.argv.includes("--write"), timezone: option("timezone"), only: option("only") },
-  );
+  ).finally(cloudflare.dispose);
   if (sum.problems.length) process.exitCode = 1;
 }
 

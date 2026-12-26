@@ -10,19 +10,22 @@
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "test": "playwright test",
+    "test:files": "node --test tests/files.test.mjs",
     "test:migrate": "node --test tests/migrate.test.mjs",
-    "test:rules": "npx --yes firebase-tools@16 emulators:exec --only firestore,storage --project demo-dumpster \"node --test tests/rules/rules.test.mjs\""
+    "test:rules": "npx --yes firebase-tools@16 emulators:exec --only firestore --project demo-dumpster \"node --test tests/rules/rules.test.mjs\""
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "firebase": "^13.5.1",
+    "jose": "^6.3.1",
     "next": "16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@next/env": "16.5.3",
     "@playwright/test": "^1.63.0",

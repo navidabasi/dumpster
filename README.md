@@ -4,8 +4,8 @@ A journal for dumping thoughts and photos, one light on the page at a time. Eigh
 favorites, a calendar and search. Visitors can write before they have an account; the first dump
 saves itself once they sign up.
 
-Built with Next.js 16 and React 19 as a **static site**: everything runs in the browser. Accounts,
-dumps and photos live in Firebase. The site is served by Cloudflare.
+Built with Next.js 16 and React 19 as a **static site**: everything runs in the browser. Accounts
+and dumps live in Firebase, on its free plan. Cloudflare serves the site and keeps the photos, in R2.
 
 ## Run it on your computer
 
@@ -19,7 +19,9 @@ npm run dev
 Open http://localhost:3000. Without Firebase keys it starts in **local mode**: dumps stay in your
 browser and signing in is only pretend. Good for working on the app, not for real use.
 
-To work against your real Firebase project, copy `.env.example` to `.env.local` and fill it in.
+To work against your real Firebase project, copy `.env.example` to `.env.local`, fill it in, and use
+`npm run preview` instead: photos go through `worker/`, which `npm run dev` does not run. The preview
+keeps photos in a pretend bucket on your computer, so the real site won't have the ones you add there.
 
 ## Set up Firebase
 
@@ -29,23 +31,25 @@ To work against your real Firebase project, copy `.env.example` to `.env.local` 
 3. **Authentication > Settings > Authorized domains**: add every address the site will have. A
    domain that is missing here makes Google sign-in fail.
 4. **Firestore Database**: create it (production mode, a location near you; it can't be changed later).
-5. **Storage**: get started. This needs the pay-as-you-go **Blaze** plan. It keeps a no-cost
-   allowance, but asks for a card, so set a budget alert.
-6. Put the rules in place. Without this step nothing can be saved:
+5. Put the rules in place. Without this step nothing can be saved:
 
    ```bash
    npx firebase-tools login
    npx firebase-tools use --add
-   npx firebase-tools deploy --only firestore,storage
+   npx firebase-tools deploy --only firestore
    ```
 
 The keys in `.env.local` are public by design and end up in the page. What keeps dumps private are
-`firestore.rules` and `storage.rules`. **Never** put a service account key in this folder.
+`firestore.rules` and `worker/files.ts`. **Never** put a service account key in this folder.
 
 If something in Firebase isn't right, the page says something short and the browser console shows
 the real reason, on a line starting with `dumpster:`.
 
 ## Put it on Cloudflare
+
+First make the place for the photos: **Storage & databases > R2 > Overview**, go through the checkout
+(it asks for a card, the first 10 GB are free), then **Create bucket** and name it `dumpster-files`.
+`worker/files.ts` refuses new photos at 9 GB, so storage stays inside the free part.
 
 The keys are copied into the site **when it is built**. If you change one, build and deploy again.
 
@@ -62,7 +66,7 @@ npm run deploy
 | --------------- | ------------------------------------------------------------- |
 | Build command   | `npm run build`                                               |
 | Deploy command  | `npx wrangler deploy`                                         |
-| Build variables | the five `NEXT_PUBLIC_FIREBASE_...` names from `.env.example` |
+| Build variables | the four `NEXT_PUBLIC_FIREBASE_...` names from `.env.example` |
 
 They must be **build** variables. Ones set only for the running Worker arrive too late, and the site
 will say "this app isn't connected yet".
@@ -73,8 +77,9 @@ to Firebase's authorized domains (step 3 above). Do that for the `workers.dev` a
 `public/_headers` holds the caching and security headers. The Content-Security-Policy in it lists
 every outside address the page may talk to, so a new service has to be added there first.
 
-There is no server code. If you ever need some (server rendering, API routes, server actions), take
-`output: "export"` out of `next.config.ts` and use an adapter; Cloudflare recommends
+The only server code is `worker/`, which hands out photos. If you ever need Next.js itself on the
+server (server rendering, API routes, server actions), take `output: "export"` out of
+`next.config.ts` and use an adapter; Cloudflare recommends
 [vinext](https://github.com/cloudflare/vinext) for Next.js apps.
 
 ## Bring over the old data
@@ -99,8 +104,9 @@ the old Supabase project. The top of the file explains how to run it. It only co
 npm run lint
 npm run typecheck
 npm test              # real browser, against the built site in local mode (first: npx playwright install chromium)
-npm run test:migrate  # the copy script, against stand-ins for Supabase and Firebase
-npm run test:rules    # the security rules, in Firebase's emulators (needs Java 21 and Node 24)
+npm run test:files    # who may fetch, add and delete photos, against a stand-in for R2
+npm run test:migrate  # the copy script, against stand-ins for Supabase, Firebase and R2
+npm run test:rules    # the security rules, in Firebase's emulator (needs Java 25 and Node 24)
 ```
 
 ## Where things are
@@ -112,3 +118,4 @@ npm run test:rules    # the security rules, in Firebase's emulators (needs Java 
 | `src/data`       | where it is kept: `backend.ts` is the contract, `firebase.ts` and `local.ts` fulfil it |
 | `src/lib`        | themes, dates, icons, and `stage.js`, the engine that moves the light, wax and soil    |
 | `src/styles`     | the design's CSS, in the order it applies; see `src/app/layout.tsx`                    |
+| `worker`         | the photo service on Cloudflare: checks who is asking, then opens the R2 bucket        |

@@ -32,13 +32,13 @@ import {
   waitForPendingWrites,
   writeBatch,
 } from "firebase/firestore";
-import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from "firebase/storage";
 import { newId } from "@/lib/id";
 import { nameFrom } from "@/lib/text";
 import { isTheme } from "@/lib/themes";
 import type { Backend, Entered } from "./backend";
 import { firebaseOptions } from "./config";
 import { Trouble, type TroubleCode } from "./errors";
+import { askFiles } from "./files";
 import { type Account, type Dump, extensionFor, type Folder, MAX_NAME, type Photo } from "./types";
 
 const CODES: Record<string, TroubleCode> = {
@@ -65,10 +65,6 @@ const CODES: Record<string, TroubleCode> = {
   "auth/unauthorized-domain": "not-set-up",
   "auth/configuration-not-found": "not-set-up",
   "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "not-set-up",
-  "storage/retry-limit-exceeded": "offline",
-  "storage/quota-exceeded": "storage-full",
-  "storage/unauthorized": "refused",
-  "storage/unauthenticated": "refused",
   "permission-denied": "refused",
   unavailable: "offline",
   "resource-exhausted": "storage-full",
@@ -130,15 +126,14 @@ export async function firebaseBackend(): Promise<Backend> {
   const app = initializeApp(firebaseOptions);
   // getAuth also gets the Google window ready on phones, so it can open straight from the tap.
   const auth = getAuth(app);
-  const storage = getStorage(app);
-  storage.maxUploadRetryTime = 30_000;
-  storage.maxOperationRetryTime = 15_000;
 
   const lasting = await canKeepOffline();
   let current: Firestore | null = null;
   let signedIn: string | null = null;
   let stopWatching: () => void = () => {};
   const waiting = { dumps: false, folders: false, profile: false };
+  // shortcut: every photo shown stays in memory until sign out. Drop the oldest ones once people scroll
+  // through hundreds in one sitting.
   const urls = new Map<string, Promise<string>>();
   /** Files on their way in, until the dump or profile they belong to shows up. */
   const busy = new Set<string>();
@@ -176,6 +171,7 @@ export async function firebaseBackend(): Promise<Backend> {
   /** Drops everything this device kept of the account. */
   async function forget(uid: string): Promise<void> {
     stopWatching();
+    for (const url of urls.values()) url.then((address) => URL.revokeObjectURL(address)).catch(() => {});
     urls.clear();
     busy.clear();
     photosInUse = new Set();
@@ -210,14 +206,16 @@ export async function firebaseBackend(): Promise<Backend> {
       sweepList(uid).filter((path) => !paths.includes(path)),
     );
 
-  async function removeFile(path: string): Promise<boolean> {
-    try {
-      await deleteObject(ref(storage, path));
-      return true;
-    } catch (error) {
-      return error instanceof FirebaseError && error.code === "storage/object-not-found";
-    }
+  async function file(method: "GET" | "PUT" | "DELETE", path: string, blob?: Blob): Promise<Response> {
+    if (!auth.currentUser) throw new Trouble("refused");
+    return askFiles(method, path, await attempt(auth.currentUser.getIdToken()), blob);
   }
+
+  const removeFile = (path: string): Promise<boolean> =>
+    file("DELETE", path).then(
+      () => true,
+      () => false,
+    );
 
   /** Deletes these files; the ones that would not go stay on the list for next time. */
   async function removeFiles(uid: string, paths: string[]): Promise<void> {
@@ -236,17 +234,6 @@ export async function firebaseBackend(): Promise<Backend> {
       if (inUse(path)) swept(uid, [path]);
       else if (navigator.onLine) await removeFiles(uid, [path]);
     }
-  }
-
-  async function upload(path: string, blob: Blob, name: string): Promise<void> {
-    await attempt(
-      uploadBytes(ref(storage, path), blob, {
-        contentType: blob.type,
-        cacheControl: "private, max-age=604800, immutable",
-        // lets "save this photo" download the file instead of opening it
-        contentDisposition: `attachment; filename="${name}"`,
-      }),
-    );
   }
 
   /** Commits in chunks, because one batch holds at most 500 writes. */
@@ -419,9 +406,7 @@ export async function firebaseBackend(): Promise<Backend> {
       };
 
       const uploads = await Promise.allSettled(
-        dump.photos.map((photo, k) =>
-          upload(paths[k], photo.blob, `dump-${dump.date}-${k + 1}.${extensionFor(photo.type)}`),
-        ),
+        dump.photos.map((photo, k) => file("PUT", paths[k], photo.blob)),
       );
       const failure = uploads.find((result) => result.status === "rejected");
       if (failure) {
@@ -476,11 +461,10 @@ export async function firebaseBackend(): Promise<Backend> {
       let avatarPath = avatar.kind === "remove" ? null : before.avatarPath;
       if (avatar.kind === "set") {
         if (!navigator.onLine) throw new Trouble("offline");
-        const extension = extensionFor(avatar.file.type);
-        avatarPath = `users/${uid}/avatar/${newId()}.${extension}`;
+        avatarPath = `users/${uid}/avatar/${newId()}.${extensionFor(avatar.file.type)}`;
         toSweep(uid, [avatarPath]);
         busy.add(avatarPath);
-        await upload(avatarPath, avatar.file, `me.${extension}`);
+        await file("PUT", avatarPath, avatar.file);
       }
       const old = before.avatarPath !== avatarPath ? before.avatarPath : null;
       if (old) toSweep(uid, [old]);
@@ -495,7 +479,7 @@ export async function firebaseBackend(): Promise<Backend> {
     fileUrl(path) {
       let url = urls.get(path);
       if (!url) {
-        url = attempt(getDownloadURL(ref(storage, path)));
+        url = file("GET", path).then(async (answer) => URL.createObjectURL(await answer.blob()));
         url.catch(() => urls.delete(path));
         urls.set(path, url);
       }

@@ -1,5 +1,5 @@
-// Runs firestore.rules and storage.rules inside the Firebase emulators:
-//   npm run test:rules        (needs Java 21 or newer and Node 24.12 or newer)
+// Runs firestore.rules inside the Firebase emulator:
+//   npm run test:rules        (needs Java 25 or newer and Node 24.12 or newer)
 import { readFile } from "node:fs/promises";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -14,7 +14,6 @@ import {
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
-import { deleteObject, getBytes, listAll, ref, uploadBytes } from "firebase/storage";
 
 let env;
 let mia;
@@ -25,17 +24,13 @@ before(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-dumpster",
     firestore: { rules: await readFile("firestore.rules", "utf8") },
-    storage: { rules: await readFile("storage.rules", "utf8") },
   });
   mia = env.authenticatedContext("mia");
   sam = env.authenticatedContext("sam");
   nobody = env.unauthenticatedContext();
 });
 after(() => env?.cleanup());
-beforeEach(async () => {
-  await env.clearFirestore();
-  await env.clearStorage();
-});
+beforeEach(() => env.clearFirestore());
 
 const now = () => serverTimestamp();
 const photo = (more = {}) => ({ path: "users/mia/dumps/d1/0-a.jpg", type: "image/jpeg", size: 1000, ...more });
@@ -155,35 +150,4 @@ describe("profiles", () => {
 it("everything else is closed", async () => {
   await assertFails(setDoc(doc(mia.firestore(), "notes", "n1"), { hello: true }));
   await assertFails(getDoc(doc(mia.firestore(), "notes", "n1")));
-});
-
-describe("files", () => {
-  const file = (who, path) => ref(who.storage(), path);
-  const jpeg = { contentType: "image/jpeg" };
-
-  it("belong to their owner alone", async () => {
-    const path = "users/mia/dumps/d1/0-a.jpg";
-    await assertSucceeds(uploadBytes(file(mia, path), new Uint8Array(100), jpeg));
-    await assertSucceeds(getBytes(file(mia, path)));
-    for (const other of [sam, nobody]) {
-      await assertFails(getBytes(file(other, path)));
-      await assertFails(uploadBytes(file(other, "users/mia/dumps/d1/1-b.jpg"), new Uint8Array(100), jpeg));
-      await assertFails(deleteObject(file(other, path)));
-    }
-    await assertFails(uploadBytes(file(mia, path), new Uint8Array(50), jpeg));
-    await assertFails(listAll(file(mia, "users/mia/dumps/d1")));
-    await assertSucceeds(deleteObject(file(mia, path)));
-  });
-
-  it("must be images of a reasonable size, in the right place", async () => {
-    const mb = 1024 * 1024;
-    await assertFails(
-      uploadBytes(file(mia, "users/mia/dumps/d1/a.html"), new Uint8Array(10), { contentType: "text/html" }),
-    );
-    await assertFails(uploadBytes(file(mia, "users/mia/dumps/d1/a.jpg"), new Uint8Array(8 * mb + 1), jpeg));
-    await assertSucceeds(uploadBytes(file(mia, "users/mia/dumps/d1/a.jpg"), new Uint8Array(8 * mb), jpeg));
-    await assertFails(uploadBytes(file(mia, "users/mia/avatar/a.jpg"), new Uint8Array(5 * mb + 1), jpeg));
-    await assertSucceeds(uploadBytes(file(mia, "users/mia/avatar/a.jpg"), new Uint8Array(5 * mb), jpeg));
-    await assertFails(uploadBytes(file(mia, "public/a.jpg"), new Uint8Array(10), jpeg));
-  });
 });

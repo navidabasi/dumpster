@@ -69,6 +69,8 @@ test("deleting asks first, and takes the photos along", async ({ app, page }) =>
   await app.dumpButton.click();
   await expect(app.lit).toContainText("throw me away");
   expect((await app.stored()).files).toHaveLength(1);
+  // Playwright scrolls to what it presses; while the page is still gliding, that sends it on to the next dump
+  await page.waitForTimeout(1200);
 
   await app.lit.getByRole("button", { name: "Delete this dump" }).click();
   await expect(app.sheet).toContainText("delete this dump?");
