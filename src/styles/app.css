@@ -64,8 +64,8 @@ html[data-booting] * {
     scale: calc(1 - 0.06 * var(--away));
   }
 }
-/* the size it had before the tap. not prints with photos: their picture gets smaller, and the card with it */
-.dz article:is(.editing, :has(> .editForm)):not(.pics) {
+/* the size it had before the tap. a print has its window for that */
+.dz:not(.print) article:is(.editing, :has(> .editForm)) {
   box-sizing: border-box;
   min-height: var(--held);
 }

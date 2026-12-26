@@ -32,6 +32,9 @@ export const ICONS = {
   eyeoff:
     "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M4 4l16 16",
   go: "M5 12h14M13 6l6 6-6 6",
+  share: "M12 14.5V3M8 6.6L12 3l4 3.6M8 10H5.5v10.5h13V10H16",
+  add: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 8.5v7M8.5 12h7",
+  dots: "M12 5.5v.01M12 12v.01M12 18.5v.01",
 } as const;
 
 export type IconName = keyof typeof ICONS;

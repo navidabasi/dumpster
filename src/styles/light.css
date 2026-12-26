@@ -196,6 +196,10 @@
   align-items: center;
   padding: calc(90px + var(--sat)) 18px 10px;
 }
+/* a row of small photos doesn't make the card wider */
+.o .timelineWrap {
+  min-width: 0;
+}
 .o .sectionInner {
   transition: opacity 320ms ease;
 }

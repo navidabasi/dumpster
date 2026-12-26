@@ -554,6 +554,42 @@
   padding: 0 10px;
 }
 
+/* ---- on the home screen */
+.dz .homeHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.dz .homeHead img {
+  flex: none;
+  border-radius: 14px;
+}
+.dz .homeHead h2 {
+  text-wrap: balance;
+}
+.dz .homeSteps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.dz .homeSteps li {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  gap: 14px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dz .homeSteps svg {
+  box-sizing: content-box;
+  padding: 12px;
+  border-radius: var(--r);
+  background: var(--fill);
+}
+
 /* ---- the profile */
 .dz .profileCard form {
   display: flex;
@@ -677,10 +713,19 @@
   line-height: 1.2;
   cursor: pointer;
 }
-/* a smaller picture, so the words stay clear of the keyboard */
-.o.skPrint .editing .reel {
-  height: 158px;
-  aspect-ratio: auto;
+/* prints: they lie on the bottom of the photo, which keeps its window */
+.o.skPrint .editing .strip {
+  position: relative;
+  z-index: 1;
+  margin: -98px 0 0;
+  padding: 10px 12px 12px;
+}
+.o.skPrint .editing .strip > * {
+  outline: 3px solid #fffdf6;
+  background: #fffdf6;
+}
+.o.skPrint .editing .dots {
+  display: none;
 }
 .o:not(.skPrint) .editing .timelineActions {
   margin-right: 0;

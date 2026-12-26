@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { HOME_SCRIPT } from "@/lib/home";
 import { THEME_SCRIPT } from "@/lib/theme-storage";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/figtree";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={priestacy.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: HOME_SCRIPT }} />
       </head>
       <body>{children}</body>
     </html>

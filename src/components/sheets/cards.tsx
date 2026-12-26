@@ -5,13 +5,14 @@ import { around, cut, plural } from "@/lib/text";
 import { THEME_PICTURES } from "@/lib/themes";
 import { askSignOut, openGate } from "@/state/account";
 import { closeSheet, showSift } from "@/state/nav";
-import { displayName, setState, type Sheet, useApp } from "@/state/store";
+import { displayName, setState, type Sheet, type State, useApp } from "@/state/store";
 import { pickTheme } from "@/state/theme";
 import { Key } from "../buttons";
 import { Icon } from "../icon";
 import { Face, initialOf, Pic } from "../photos";
 import { RiseCard } from "../rise-card";
 import { FolderBody, folderTitle } from "./folder-body";
+import { HomeCard, HomeRow, useHomeCard } from "./home-card";
 import { Peeps } from "./peeps";
 import { ThemePicture } from "./theme-picture";
 import { useProfile } from "./use-profile";
@@ -25,6 +26,7 @@ export function Cards() {
   const [holds, setHolds] = useState(sheet);
   if (sheet && sheet !== holds) setHolds(sheet);
   useFirstChoice();
+  useHomeCard(quiet);
 
   const labels: Record<Sheet, string> = {
     menu: "Menu",
@@ -34,6 +36,7 @@ export function Cards() {
     profile: "profile",
     folder: folderTitle(filing),
     confirm: question,
+    home: "keep dumpster close",
   };
   return (
     <RiseCard holds={sheet} close={closeSheet} gone={() => setHolds(null)} label={holds ? labels[holds] : ""}>
@@ -61,6 +64,8 @@ function Body({ holds }: { holds: Sheet }) {
       return <Folders />;
     case "confirm":
       return <Confirm />;
+    case "home":
+      return <HomeCard />;
   }
 }
 
@@ -131,6 +136,7 @@ function Menu({ hint }: { hint: boolean }) {
           <span>folders</span>
           <b>{folders || ""}</b>
         </button>
+        <HomeRow />
         {signed ? (
           <button type="button" className="riseRow" onClick={askSignOut}>
             <Icon name="exit" size={22} line />
@@ -176,16 +182,13 @@ function Looks() {
   );
 }
 
-/** New people get to choose once their first dump is safe and they aren't in the middle of anything. */
+/** Nobody is in the middle of anything. */
+const quiet = (s: State): boolean =>
+  s.phase === "idle" && !(s.gate || s.sheet || s.pop || s.edit || s.text || s.draft.length) && s.photo === null;
+
+/** New people get to choose once their first dump is safe. */
 function useFirstChoice(): void {
-  const ready = useApp(
-    (s) =>
-      s.picking &&
-      s.dumps.length > 0 &&
-      s.phase === "idle" &&
-      !(s.gate || s.sheet || s.pop || s.edit || s.text || s.draft.length) &&
-      s.photo === null,
-  );
+  const ready = useApp((s) => s.picking && s.dumps.length > 0 && quiet(s));
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => setState({ sheet: "looks" }), 600);

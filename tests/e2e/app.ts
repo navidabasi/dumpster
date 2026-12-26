@@ -143,6 +143,11 @@ export const test = base.extend<{ app: App }>({
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    // asked about the home screen already; home.spec.ts is about that
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("asked")) localStorage.setItem("dumpster:home", "1");
+      sessionStorage.setItem("asked", "1");
+    });
     await run(new App(page));
     expect(errors).toEqual([]);
   },

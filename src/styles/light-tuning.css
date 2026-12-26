@@ -763,7 +763,10 @@
   }
 }
 
-/* ---- prints: a dump is a post in a white frame */
+/* ---- prints: a dump is a post in a white frame, with words or photos in the same window */
+.o.skPrint {
+  --window: 356px;
+}
 .o.skPrint .composerWrap,
 .o.skPrint .timelineWrap {
   --rail-card-width: min(560px, 100%);
@@ -811,7 +814,7 @@
 .o.skPrint .pen:not(.pics) .grow,
 .o.skPrint .timelineCard:not(.pics) :is(.entryBody, .entryGrow) {
   box-sizing: border-box;
-  min-height: 356px;
+  min-height: var(--window);
   padding: 34px 32px;
   background: radial-gradient(
     ellipse 85% 100% at var(--spot-local-x, 50%) var(--spot-local-y, 40%),
@@ -826,6 +829,12 @@
 .o.skPrint .timelineCard:not(.pics) .entryBody {
   display: grid;
   align-content: center;
+}
+/* smaller only where the words and the buttons would end up under the tabs */
+.o.skPrint .timelineCard .reel {
+  aspect-ratio: auto;
+  max-height: none;
+  height: min(var(--window), calc(var(--H) - var(--sat) - var(--sab) - 387px));
 }
 .o.skPrint .pics :is(.grow, .entryBody),
 .o.skPrint .pics.pen .grow {
@@ -1131,14 +1140,16 @@
   .o.skPrint .timelineCard {
     padding: 0 10px;
   }
+  .o.skPrint {
+    --window: 312px;
+  }
   .o.skPrint .pen:not(.pics) .grow,
   .o.skPrint .timelineCard:not(.pics) :is(.entryBody, .entryGrow) {
-    min-height: 312px;
     padding: 28px 24px;
   }
   .o.skPrint .pen:not(.pics) .grow {
     /* on a short phone the button still ends above the tabs */
-    min-height: min(312px, calc(var(--H) - var(--sat) - var(--sab) - 415px));
+    min-height: min(var(--window), calc(var(--H) - var(--sat) - var(--sab) - 415px));
     padding-top: 58px;
   }
   .o.skPrint .penLabel {

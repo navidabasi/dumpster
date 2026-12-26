@@ -6,7 +6,7 @@ import { DEFAULT_THEME, type ThemeName } from "@/lib/themes";
 
 export type View = "write" | "timeline" | "month";
 /** What the card at the bottom edge holds. "looks" is choosing a theme; "hint" is the menu, showing someone new where the themes are. */
-export type Sheet = "menu" | "hint" | "looks" | "search" | "profile" | "folder" | "confirm";
+export type Sheet = "menu" | "hint" | "looks" | "search" | "profile" | "folder" | "confirm" | "home";
 
 /** A question before something is thrown away. */
 export type Ask = {

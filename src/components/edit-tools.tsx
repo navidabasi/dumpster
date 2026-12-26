@@ -29,6 +29,8 @@ export function useEditBox() {
   return {
     ref: focusEnd,
     "aria-label": "Edit this dump",
+    // as tall as the words were, and it grows with them
+    rows: 1,
     value,
     onKeyDown: onSendKey(saveEdit),
     onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {

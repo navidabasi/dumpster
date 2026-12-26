@@ -229,7 +229,9 @@ test("signing out clears the screen and this browser, but asks if something is u
       request.onsuccess = () => resolve(request.result);
     });
     db.close();
-    return { photos, keys: Object.keys(localStorage).filter((key) => key !== "dumpster:theme") };
+    // these belong to the device, not to whoever was signed in
+    const device = ["dumpster:theme", "dumpster:home"];
+    return { photos, keys: Object.keys(localStorage).filter((key) => !device.includes(key)) };
   });
   expect(left).toEqual({ photos: 0, keys: [] });
   await page.reload();

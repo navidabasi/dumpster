@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, picture, test } from "./app";
 
 test("the menu rises from the bottom edge and sinks back", async ({ app, page }) => {
@@ -269,7 +269,32 @@ for (const theme of ["in the light", "prints", "spotlight", "wax", "landfill"]) 
   });
 }
 
-for (const theme of ["in the light", "wax", "landfill"]) {
+test("prints: photos have the same window as words, also while editing", async ({ app, page }) => {
+  await app.withDumps("only words", "with a photo");
+  await app.pickTheme("prints");
+  await app.tab("timeline");
+  await app.still();
+  const height = async (inside: string) => (await app.lit.locator(inside).boundingBox())!.height;
+  // the card with only words lies a little crooked, which adds a pixel or two
+  const words = await height(".entryBody");
+
+  await page.keyboard.press("ArrowDown");
+  await expect(app.lit).toContainText("with a photo");
+  await app.lit.getByLabel("Put photos in this dump").setInputFiles([picture("one.png")]);
+  await expect(app.lit.locator(".reel img")).toBeVisible();
+  await app.still();
+  expect(Math.abs((await height(".reel")) - words)).toBeLessThan(4);
+  expect(await height(".reel img")).toBe(await height(".reel"));
+  await app.lit.getByText("with a photo").tap();
+  await expect(app.lit.getByRole("textbox", { name: "Edit this dump" })).toBeVisible();
+  expect(Math.abs((await height(".reel")) - words)).toBeLessThan(4);
+});
+
+/** Where the words begin: some boxes have room above them, and the box for editing has none. */
+const wordsTop = (box: Locator) =>
+  box.evaluate((node) => node.getBoundingClientRect().top + parseFloat(getComputedStyle(node).paddingTop));
+
+for (const theme of ["in the light", "prints", "wax", "landfill"]) {
   test(`${theme}: the words stay where they are when a tap turns them into a box`, async ({ app, page }) => {
     await app.withDumps("the canal at dusk");
     await app.pickTheme(theme);
@@ -279,12 +304,12 @@ for (const theme of ["in the light", "wax", "landfill"]) {
     await app.still();
     await page.waitForTimeout(600);
     const words = app.lit.getByText("the canal at dusk");
-    const before = (await words.boundingBox())!.y;
+    const before = await wordsTop(words);
     await words.tap();
     const box = app.lit.getByRole("textbox", { name: "Edit this dump" });
     await expect(box).toBeVisible();
     await page.waitForTimeout(600);
-    expect(Math.abs((await box.boundingBox())!.y - before)).toBeLessThan(3);
+    expect(Math.abs((await wordsTop(box)) - before)).toBeLessThan(3);
   });
 }
 
