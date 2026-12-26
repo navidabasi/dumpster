@@ -196,17 +196,13 @@
   align-items: center;
   padding: calc(90px + var(--sat)) 18px 10px;
 }
-.o .sectionInner,
-.o .timelineWrap {
+.o .sectionInner {
   transition: opacity 320ms ease;
 }
-.o [data-on="1"] .sectionInner,
-.o [data-on="1"] .timelineWrap {
+.o [data-on="1"] .sectionInner {
   opacity: 1;
 }
-.dz[data-sec] .o .snapSection:not([data-on="1"]) .sectionInner,
-.dz[data-sec] .o .snapSection:not([data-on="1"]) .timelineWrap,
-.dz[data-sec] .o .snapSection:not([data-on="1"]) .emptyState {
+.dz[data-sec] .o .snapSection:not([data-on="1"]) .sectionInner {
   opacity: 0.22;
   transition: opacity 400ms ease;
 }

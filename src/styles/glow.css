@@ -128,12 +128,17 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   scroll-snap-type: y mandatory;
-  scroll-padding-top: 78px;
+  /* a dump gets about a window to itself: --rest is where it stops, --neck what it hangs from */
+  --rest: 78px;
+  --neck: 160px;
+  --room: clamp(300px, calc(var(--H) - var(--rest) - 162px), 720px);
+  scroll-padding-top: var(--rest);
   scrollbar-width: none;
   outline: 0;
 }
 .land .glowPage {
-  scroll-padding-top: 152px;
+  --rest: 152px;
+  --room: clamp(250px, calc(var(--H) - var(--rest) - 150px), 720px);
 }
 .dz .pageIn {
   position: relative;
@@ -149,7 +154,7 @@
 .dz .gsec {
   position: relative;
   box-sizing: border-box;
-  min-height: 300px;
+  min-height: var(--room);
   padding: 0 24px;
   display: flex;
   flex-direction: column;
@@ -168,16 +173,15 @@
   min-height: calc(var(--H) - 380px);
 }
 .dz .cd {
-  flex: none;
+  flex: 1 0 34px;
   width: 3px;
-  height: 34px;
   margin-right: min(560px, 60cqi);
   background: #fefef2;
   opacity: 0.55;
 }
 .waxy .cd {
+  flex-basis: 58px;
   width: 54px;
-  height: 58px;
   background: none;
 }
 .dz .blob {
@@ -185,21 +189,14 @@
   position: relative;
   box-sizing: border-box;
   width: min(900px, 100%);
-  min-height: 266px;
+  min-height: calc(var(--room) - var(--neck));
   padding: 46px 112px 36px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   color: var(--ink);
 }
-.dz .blob:not(.write) > *,
-.dz .dug > * {
-  transition: opacity 0.4s;
-}
-.dz[data-sec] .gsec:not([data-on="1"]) :is(.blob:not(.write), .dug) > * {
-  opacity: 0.5;
-}
 .dz .blob.note {
+  justify-content: center;
   align-items: center;
   text-align: center;
   font-size: 22px;
@@ -253,7 +250,13 @@
   align-items: center;
   min-height: 44px;
 }
+/* the buttons sit at the bottom, like they do where you write */
+.dz :is(.blob, .dug) > .acts {
+  margin-top: auto;
+  padding-top: 10px;
+}
 .dz .editForm {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -304,7 +307,6 @@
   height: 37px;
 }
 .dz .lay {
-  min-height: 250px;
   padding: 0;
   align-items: stretch;
 }
@@ -320,6 +322,9 @@
 .dz .dug {
   position: relative;
   box-sizing: border-box;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   width: min(1000px, 100%);
   margin: 0 auto;
   padding: 30px 48px 64px;
@@ -342,7 +347,7 @@
 @container (min-width: 761px) and (max-width: 1240px) {
   /* the filters are a row under the header */
   .dz .glowPage {
-    scroll-padding-top: 104px;
+    --rest: 104px;
   }
   .dz .top::before {
     bottom: -56px;
@@ -389,24 +394,26 @@
     font-size: 36px;
   }
   .dz .glowPage {
-    scroll-padding-top: calc(var(--sat) + 88px);
+    --rest: calc(var(--sat) + 88px);
+    --neck: 92px;
+    --room: clamp(300px, calc(var(--H) - var(--rest) - var(--sab) - 190px), 560px);
   }
   .land .glowPage {
-    scroll-padding-top: calc(var(--sat) + 146px);
+    --rest: calc(var(--sat) + 146px);
+    --room: clamp(250px, calc(var(--H) - var(--rest) - var(--sab) - 190px), 560px);
   }
   .dz .gsec {
     padding: 0 8px;
   }
   /* leaves room for the first dump to look around the corner */
   .dz .gsec.w {
-    min-height: calc(var(--H) - var(--sab) - 186px);
+    min-height: calc(var(--H) - var(--sab) - 220px);
     padding-top: calc(148px + var(--sat));
   }
   .dz .endSpacer {
     min-height: calc(var(--H) - var(--sat) - 380px);
   }
   .dz .blob {
-    min-height: 0;
     padding: 56px 36px 26px;
   }
   .dz .write {

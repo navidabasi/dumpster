@@ -1091,8 +1091,15 @@
   }
   .o .snapScroller,
   .o .calScroll {
-    -webkit-mask-image: linear-gradient(transparent 38px, #000 84px);
-    mask-image: linear-gradient(transparent 38px, #000 84px);
+    -webkit-mask-image: linear-gradient(transparent var(--cut), #000 max(84px, var(--cut) + 26px));
+    mask-image: linear-gradient(transparent var(--cut), #000 max(84px, var(--cut) + 26px));
+  }
+  .o .snapScroller {
+    transition: --cut 0.3s;
+  }
+  /* the filters are there, and nothing shows behind them */
+  .dz[data-sec]:not([data-sec="0"]) .o .snapScroller {
+    --cut: calc(var(--sat) + 100px);
   }
   .o.skLight .pen,
   .o.skLight .timelineCard {
@@ -1249,7 +1256,7 @@
 }
 @container (max-width:760px) {
   .dz .blob .acts {
-    margin: 8px 6px 0 2px !important;
+    margin: auto 6px 0 2px;
   }
 }
 /* short laptop windows: the whole composer fits, button included */

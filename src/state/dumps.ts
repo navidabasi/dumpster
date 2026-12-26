@@ -20,7 +20,7 @@ import {
 import { burst } from "./motion";
 import { ask, go, say, scrollToSection } from "./nav";
 import { showPhotoFrom } from "./photos";
-import { calm, rig } from "./rig";
+import { calm, find, rig } from "./rig";
 import { type DraftPhoto, folderName, getState, setState, shown } from "./store";
 
 // ---- what the account sent us, plus what we changed and it has not confirmed yet
@@ -136,9 +136,12 @@ export function likeDraft(from: Element): void {
 export function startEdit(dump: Dump): void {
   const s = getState();
   if (s.edit === dump.id) return;
+  const section = shown(s).findIndex((other) => other.id === dump.id) + 1;
+  // the card keeps its size while its photos turn into small ones, so the words stay where they are
+  const card = find(`[data-secn="${section}"] article`);
+  if (card) rig.root?.style.setProperty("--held", `${card.offsetHeight}px`);
   setState({ edit: dump.id, editText: dump.body, editDate: dump.date });
   // one of its neighbours: bring it into the light first
-  const section = shown(s).findIndex((other) => other.id === dump.id) + 1;
   if (section && section !== rig.section) scrollToSection(false, section);
 }
 

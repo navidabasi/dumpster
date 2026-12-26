@@ -222,6 +222,72 @@ for (const theme of ["prints", "wax"]) {
   });
 }
 
+/** How much of these words can be seen: 1 is all of it, whatever they sit in included. */
+const shown = (page: Page, words: string) =>
+  page.getByText(words, { exact: true }).evaluate((node) => {
+    let seen = 1;
+    for (let at: Element | null = node; at; at = at.parentElement) seen *= Number(getComputedStyle(at).opacity);
+    return seen;
+  });
+
+for (const theme of ["in the light", "prints", "spotlight", "wax", "landfill"]) {
+  test(`${theme}: one dump at a time, and they follow the finger`, async ({ app, page }) => {
+    await app.withDumps("bought oranges", "called my sister", "slept until noon");
+    await app.pickTheme(theme);
+    await app.tab("timeline");
+    await app.still();
+    await page.waitForTimeout(600);
+    const [first, second] = ["bought oranges", "called my sister"];
+    expect(await shown(page, first)).toBeGreaterThan(0.9);
+    expect(await shown(page, second)).toBe(0);
+
+    // the next one has the window to itself too, and is where this one was
+    const place = async (words: string) => (await page.getByText(words, { exact: true }).boundingBox())!.y;
+    const home = await place(first);
+    const far = (await place(second)) - home;
+    expect(far).toBeGreaterThan(400);
+
+    const touch = await page.context().newCDPSession(page);
+    const finger = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+    await finger("touchStart", 700);
+    for (let y = 700; y > 700 - far * 0.55; y -= 12) {
+      await finger("touchMove", y);
+      await page.waitForTimeout(12);
+    }
+    // held halfway: one is leaving while the other comes in
+    await page.waitForTimeout(500);
+    for (const words of [first, second]) {
+      expect(await shown(page, words)).toBeGreaterThan(0.1);
+      expect(await shown(page, words)).toBeLessThan(0.9);
+    }
+    await finger("touchEnd");
+    await expect(app.lit).toContainText(second);
+    await expect.poll(() => shown(page, second)).toBeGreaterThan(0.9);
+    await expect.poll(async () => Math.abs((await place(second)) - home)).toBeLessThan(3);
+    expect(await shown(page, first)).toBe(0);
+  });
+}
+
+for (const theme of ["in the light", "wax", "landfill"]) {
+  test(`${theme}: the words stay where they are when a tap turns them into a box`, async ({ app, page }) => {
+    await app.withDumps("the canal at dusk");
+    await app.pickTheme(theme);
+    await app.tab("timeline");
+    await app.lit.getByLabel("Put photos in this dump").setInputFiles([picture("one.png"), picture("two.png")]);
+    await expect(app.lit.getByRole("button", { name: /^Open photo/ })).toHaveCount(2);
+    await app.still();
+    await page.waitForTimeout(600);
+    const words = app.lit.getByText("the canal at dusk");
+    const before = (await words.boundingBox())!.y;
+    await words.tap();
+    const box = app.lit.getByRole("textbox", { name: "Edit this dump" });
+    await expect(box).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(Math.abs((await box.boundingBox())!.y - before)).toBeLessThan(3);
+  });
+}
+
 test("the name is never under anything, and the dump button is above the tabs", async ({ app, page }) => {
   test.slow();
   await page.setViewportSize({ width: 375, height: 667 });

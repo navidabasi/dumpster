@@ -255,6 +255,7 @@ function mount(root, look) {
       Object.assign(m, {
         e,
         lift,
+        own,
         b,
         base,
         sq: p,
@@ -288,7 +289,9 @@ function mount(root, look) {
     els.rail = one("[data-rail]");
     els.thread = one("[data-thread]");
     els.rx = els.rail ? off(els.rail)[0] : 0;
-    els.rest = els.scr ? parseFloat(getComputedStyle(els.scr).scrollPaddingTop) || 0 : 0;
+    const pad = els.scr && getComputedStyle(els.scr);
+    els.rest = pad ? parseFloat(pad.scrollPaddingTop) || 0 : 0;
+    els.floor = pad ? parseFloat(pad.scrollPaddingBottom) || 0 : 0;
     els.cal = one("[data-cal]");
     secs = els.scr
       ? all("[data-card]").map((e) => {
@@ -340,7 +343,10 @@ function mount(root, look) {
         body.delete(id);
         continue;
       }
-      const b = m.b;
+      // a card swells into its place, and the neck it hangs from gets thinner the further it is
+      const far = still || m.main || !m.own ? 0 : Math.abs(m.own._d || 0),
+        thin = m.R < 0 ? 0.4 : 0.1,
+        b = far ? [m.b[0], m.b[1], m.b[2] * (1 - thin * far), m.b[3] * (m.R < 0 ? 1 : 1 - 0.05 * far)] : m.b;
       if (m.sq) m.p += (m.sq - m.p) * (still ? 1 : Math.min(1, dt * 6));
       if (still) {
         m.c = b.slice();
@@ -504,6 +510,18 @@ function mount(root, look) {
       for (let j = 2; j < 4; j++) sp[j] += (A[j] - sp[j]) * Math.min(1, dt * 5);
     }
     return sp;
+  }
+  // how far every dump is from its place: 0 there, 1 a whole dump below, -1 above. a tall one is there until its end
+  function travel(y0) {
+    const room = H - els.rest - els.floor;
+    for (const s of secs) {
+      const to = Math.max(0, s.top - els.rest) - y0,
+        past = -to - Math.max(0, s.tall - room),
+        d = Math.round(clamp((to > 0 ? to : past > 0 ? -past : 0) / Math.min(s.tall, room), -1, 1) * 100) / 100;
+      if (s.s._d === d) continue;
+      s.s._d = d;
+      s.s.style.setProperty("--d", d);
+    }
   }
   // which card of the page is the one being read
   function lit(L, y0) {
@@ -831,6 +849,7 @@ function mount(root, look) {
       M.y += (P.y - M.y) * e;
       M.a += (P.on - M.a) * Math.min(1, dt * (P.on ? 1.8 : 1.3));
     }
+    travel(roll);
     if (body.size) touchBodies(dt, t, still, roll);
     const c = lit(aim, roll);
     if (els.tilt || tl) lean(dt, still);
