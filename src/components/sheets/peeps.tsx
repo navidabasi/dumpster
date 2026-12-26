@@ -9,7 +9,7 @@ const PEEPS =
 /** For anyone who would rather not use a photo of themselves. */
 export function Peeps({ chosen, choose, busy }: { chosen: string; choose: (name: string) => void; busy: boolean }) {
   return (
-    <div className="peeps" role="group" aria-label="Or pick a drawn face">
+    <div className="peeps" data-list role="group" aria-label="Or pick a drawn face">
       {PEEPS.map((name) => (
         <button
           key={name}

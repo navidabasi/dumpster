@@ -37,7 +37,6 @@ export type Theme = {
   lamp: 0 | 1;
   /** Shape of the main blob; none where nothing is wax. */
   wax?: string;
-  scheme: "dark" | "light";
   gap: string;
   /** Shape of the wax between two dumps; a thin line where it is not wax. */
   cordWax?: string;
@@ -82,7 +81,6 @@ const DARK: Theme = {
   br: "27px",
   lamp: 1,
   wax: "3",
-  scheme: "dark",
   gap: "0px",
   navN: "#fefef2",
   bar: "transparent",
@@ -166,7 +164,6 @@ export const THEMES: Record<ThemeName, Theme> = {
     navN: "#2a1622",
     caret: "#2a1622",
     dot: "linear-gradient(#e78582, #ffb678 55%, #ffe2aa)",
-    scheme: "light",
     cordWax: "2",
     indBg: "linear-gradient(#f0a07c, #ffce93)",
     indN: "rgba(42,22,34,.16)",
@@ -194,7 +191,6 @@ export const THEMES: Record<ThemeName, Theme> = {
     caret: "#a5475a",
     br: "10px",
     lamp: 0,
-    scheme: "light",
     dot: "linear-gradient(#8ceacb 45%, #ffb678 45% 70%, #a5475a 70%)",
     gap: "8px",
     bar: "#30182e",

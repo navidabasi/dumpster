@@ -1,7 +1,6 @@
 import { openGate } from "@/state/account";
-import { go, scrollToSection } from "@/state/nav";
+import { go, openSearch, scrollToSection } from "@/state/nav";
 import { displayName, getState, setState, useApp } from "@/state/store";
-import { ThemeHint, ThemeKey, useMenu } from "../menu";
 import { Icon } from "../icon";
 import { Face } from "../photos";
 
@@ -9,15 +8,22 @@ export function LightHeader() {
   const ready = useApp((s) => s.ready);
   const signed = useApp((s) => s.account !== null);
   const name = useApp(displayName);
+  const menu = useApp((s) => s.sheet === "menu" || s.sheet === "hint");
   return (
     <header className="topBar">
       {signed ? (
-        <div className="accountState">
+        <button
+          type="button"
+          className="accountState"
+          onClick={() => setState({ sheet: "profile" })}
+          aria-label="Your profile"
+          title="Your profile"
+        >
           <span className="accountAvatar accountAvatarFallback" aria-hidden="true">
             <Face />
           </span>
           <span className="accountIdentity">{name}</span>
-        </div>
+        </button>
       ) : null}
       {ready && !signed ? (
         <button type="button" className="signUp" onClick={openGate}>
@@ -32,13 +38,23 @@ export function LightHeader() {
         <button
           type="button"
           className="searchTrigger"
-          onClick={() => setState({ sheet: "search" })}
+          onClick={openSearch}
           aria-label="Search dumps"
           title="Search (Cmd/Ctrl + K)"
         >
           <Icon name="search" size={18} />
         </button>
-        <DropMenu />
+        <button
+          type="button"
+          className="menuButton"
+          onClick={() => setState({ sheet: "menu" })}
+          aria-expanded={menu}
+          aria-label="Menu"
+        >
+          <span className="menuLine" />
+          <span className="menuLine" />
+          <span className="menuLine" />
+        </button>
       </div>
     </header>
   );
@@ -47,40 +63,4 @@ export function LightHeader() {
 function toTop() {
   if (getState().view === "month") go({ view: "write" });
   scrollToSection(false, 0);
-}
-
-/** The menu on wide screens. Phones get the one that rises; see menu-card.tsx. */
-function DropMenu() {
-  const { open, rows, toggle } = useMenu();
-  const who = useApp((s) => (s.account ? displayName(s) : "menu"));
-  return (
-    <div className="menuRoot" data-pop="1">
-      <button type="button" className="menuButton" onClick={toggle} aria-expanded={open} aria-label="Menu">
-        <span className="menuLine" />
-        <span className="menuLine" />
-        <span className="menuLine" />
-      </button>
-      {open ? (
-        <div className="menuPanel">
-          <div className="menuTop">
-            <span>{who}</span>
-            <ThemeKey />
-          </div>
-          <ThemeHint />
-          {rows.map((row) => (
-            <button
-              key={row.name}
-              type="button"
-              className={`menuItem${row.on ? " on" : ""}${row.far ? " far" : ""}`}
-              onClick={row.go}
-            >
-              <Icon name={row.icon} size={18} line />
-              <span>{row.name}</span>
-              <em>{row.note}</em>
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
 }

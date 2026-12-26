@@ -60,7 +60,7 @@ export function stillPicking(uid: string): boolean {
   }
 }
 
-/** Chosen: once the card is down, the menu opens to show where the themes live from now on. */
+/** Chosen: once the card is down, it comes back as the menu, to show where the themes live from now on. */
 export function donePicking(): void {
   setState({ sheet: null });
   try {
@@ -68,7 +68,7 @@ export function donePicking(): void {
   } catch {
     // nothing was stored either
   }
-  setTimeout(() => getState().picking && setState({ picking: false, pop: "hint" }), calm() ? 0 : 320);
+  setTimeout(() => getState().picking && setState({ picking: false, sheet: "hint" }), calm() ? 0 : 320);
 }
 
 /** The account remembers a theme from another device. */

@@ -1,15 +1,15 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 
 /**
  * Keeps the keyboard inside a dialog and gives focus back when it closes. Something marked
- * `data-first` gets focus when it opens; otherwise the dialog itself does. Dialogs that stay on
- * the page while closed say when they are open.
+ * `data-first` gets focus when it opens; otherwise the dialog itself does. A dialog that stays on
+ * the page while closed says when it is open, and what it holds if that can change.
  */
-export function useDialog<T extends HTMLElement>(open = true): RefObject<T | null> {
+export function useDialog<T extends HTMLElement>(open = true, holds?: unknown): RefObject<T | null> {
   const ref = useRef<T>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node || !open) return;
     const before = document.activeElement;
@@ -33,6 +33,6 @@ export function useDialog<T extends HTMLElement>(open = true): RefObject<T | nul
       const free = !at || at === document.body || node.contains(at);
       if (free && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, holds]);
   return ref;
 }

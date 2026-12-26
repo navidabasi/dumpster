@@ -1,5 +1,5 @@
 import type { ThemeName } from "@/lib/themes";
-import type { Account, AvatarChange, Dump, DumpPatch, Folder, NewDump, Photo, Profile } from "./types";
+import type { Account, AvatarChange, Dump, DumpPatch, Folder, NewDump, Photo, PhotoFile, Profile } from "./types";
 
 /** `isNew` is true when this sign-in made the account. */
 export type Entered = { account: Account; isNew: boolean };
@@ -41,6 +41,8 @@ export interface Backend {
   addDump(uid: string, dump: NewDump, again: boolean, onLost: (error: unknown) => void): Promise<void>;
   editDump(uid: string, id: string, patch: DumpPatch): Promise<void>;
   deleteDumps(uid: string, dumps: Dump[]): Promise<void>;
+  /** Puts more photos in a saved dump, after the ones it has. All of them, or none. */
+  addPhotos(uid: string, id: string, photos: PhotoFile[]): Promise<void>;
   deletePhoto(uid: string, dump: Dump, photo: Photo): Promise<void>;
 
   addFolder(uid: string, folder: Folder): Promise<void>;

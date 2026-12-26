@@ -1,5 +1,5 @@
 import { closeGate } from "./account";
-import { closePhoto, closeSheet, stepPhoto, turnPage } from "./nav";
+import { closePhoto, closeSheet, openSearch, stepPhoto, turnPage } from "./nav";
 import { find } from "./rig";
 import { getState, setState } from "./store";
 
@@ -21,7 +21,7 @@ export function onKey(event: KeyboardEvent): void {
   if (s.hello) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
-    if (!s.gate && s.photo === null) setState({ sheet: "search", ask: null, pop: null });
+    if (!s.gate && s.photo === null) openSearch();
     return;
   }
   if (event.key === "Escape") {

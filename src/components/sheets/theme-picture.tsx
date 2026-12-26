@@ -1,10 +1,10 @@
 import type { ThemePicture as Picture } from "@/lib/themes";
 
 /** A little drawing of a theme. */
-export function ThemePicture({ picture, radius, ring }: { picture: Picture; radius: string; ring?: string }) {
+export function ThemePicture({ picture }: { picture: Picture }) {
   const { bg, blob, card, corner, soil } = picture;
   return (
-    <span className="themePicture" aria-hidden="true" style={{ borderRadius: radius, background: bg, boxShadow: ring }}>
+    <span className="themePicture" aria-hidden="true" style={{ background: bg }}>
       <i style={{ left: "6%", top: "-12%", width: "24%", height: "50%", borderRadius: "50%", background: blob }} />
       <i style={{ right: "-6%", bottom: "-10%", width: "34%", height: "62%", borderRadius: "50%", background: blob }} />
       <i

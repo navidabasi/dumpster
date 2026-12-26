@@ -66,12 +66,8 @@
 .o .timelineCard {
   cursor: pointer;
 }
-.o .menuPanel,
 .o .picker {
   animation: opop 0.22s cubic-bezier(0.2, 1.2, 0.4, 1);
-}
-.o .menuPanel {
-  transform-origin: 100% 0;
 }
 @keyframes opop {
   from {
@@ -79,28 +75,9 @@
     scale: 0.94;
   }
 }
-.o .modalBackdrop {
-  animation: ofade 0.2s;
-}
-.o .modalCard,
-.o .confirmCard {
-  animation: orise 0.3s cubic-bezier(0.2, 1.2, 0.4, 1);
-  max-height: 100%;
-  overflow: auto;
-}
-.o .modalCard h2,
-.o .confirmCard h2 {
-  line-height: 1.25;
-}
 @keyframes ofade {
   from {
     opacity: 0;
-  }
-}
-@keyframes orise {
-  from {
-    opacity: 0;
-    translate: 0 18px;
   }
 }
 .o .overlay {
@@ -164,13 +141,6 @@
     transform: translateY(150px);
     filter: blur(3px);
   }
-}
-.o .searchResults {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(47, 39, 43, 0.35) transparent;
-}
-.o .searchResults:empty {
-  display: none;
 }
 @container (max-width:480px) {
   .o .calScroll {
@@ -278,9 +248,6 @@
 }
 .o .timelineCard {
   padding: 32px 38px 24px;
-}
-.o .timelineActions .dateInput {
-  height: 38px;
 }
 .o .setting .grow {
   animation: osink 0.6s cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
@@ -611,9 +578,6 @@
 .o .timelineActions .keys:last-child .dumpIt {
   margin-left: 4px;
 }
-.o .folderKey + .dateInput {
-  margin-left: 4px;
-}
 .o .dumpIt {
   height: 46px;
   padding: 0 25px;
@@ -638,15 +602,6 @@
   background: rgba(255, 226, 190, 0.13);
   color: rgba(255, 240, 222, 0.62);
   cursor: default;
-}
-.o .sheetGo {
-  justify-self: start;
-}
-.o .xKey {
-  margin-right: -9px;
-}
-.o :is(.modalCard, .confirmCard) .searchHeader {
-  min-height: 44px;
 }
 .o .signUp {
   height: 40px;
@@ -696,90 +651,6 @@
   top: 33px;
 }
 /* menu and search */
-.o .menuItem {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-}
-.o .menuItem.far {
-  margin-top: 4px;
-}
-.o .menuItem.on {
-  background: rgba(20, 12, 20, 0.1);
-  font-weight: 600;
-}
-.o .modalBackdrop.pin {
-  align-items: start;
-  padding-top: min(13cqh, 112px);
-}
-.o .modalBackdrop.pin {
-  padding-top: max(76px, calc(var(--H) * 0.12));
-}
-.o .searchCard {
-  max-height: none;
-  overflow: hidden;
-  grid-template-rows: auto auto;
-  gap: 0;
-  padding: 12px 14px;
-}
-.o .searchRow {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 10px;
-  padding-left: 8px;
-}
-.o .searchMark {
-  opacity: 0.6;
-  line-height: 0;
-}
-.o .searchRow .searchInput {
-  border: 0;
-  background: none;
-  height: 48px;
-  padding: 0;
-  font-size: 1.08rem;
-  font-weight: 500;
-  outline: 0 !important;
-}
-.o .searchRow .xKey {
-  margin: 0;
-}
-.o .searchResults {
-  max-height: calc(var(--H) * 0.52);
-  padding: 10px 0 2px;
-}
-.o .searchEmpty {
-  padding: 12px 8px 8px;
-}
-.o .searchResultMeta {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.o .faceRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.o .faceBig {
-  width: 66px;
-  height: 66px;
-  margin-right: 10px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 27px;
-  font-weight: 700;
-  background: radial-gradient(circle at 34% 28%, #ffd9ac, #c97f5c 58%, #7a4436);
-  color: #2b1214;
-}
-.o .folderCard {
-  width: min(460px, 94cqi);
-  --goBg: #2f272b;
-  --goInk: #fdf8ee;
-}
 /* calendar tiles */
 .o .calKey {
   background: rgba(255, 255, 255, 0.08);
@@ -918,7 +789,9 @@
   padding: 0 14px;
   min-height: 0;
 }
-.o.skPrint .timelineCard {
+/* not with photos: on a tilted card, a finger going up from them also goes a little sideways, and
+   the browser then keeps the whole swipe for the photos */
+.o.skPrint .timelineCard:not(.pics) {
   rotate: 0.35deg;
 }
 .o.skPrint .penLabel {
@@ -991,12 +864,6 @@
 }
 .o.skPrint .lineDate {
   display: none;
-}
-.o.skPrint .timelineActions .dateInput {
-  border-color: rgba(58, 44, 49, 0.3);
-  background: none;
-  color: #2f2329;
-  color-scheme: light;
 }
 .o.skPrint :is(.pen, .card) .dumpIt {
   background: #4a312e;
@@ -1193,11 +1060,6 @@
     padding-right: 30px;
   }
 }
-@container (max-width:760px) {
-  .o .menuPanel {
-    display: none;
-  }
-}
 @container (max-width:480px) {
   .o .todayMark,
   .o .thread {
@@ -1223,12 +1085,6 @@
   .o .entryBody,
   .o .entryGrow {
     min-height: 96px;
-  }
-  .o .timelineActions .dateInput {
-    height: 42px;
-    padding: 7px 6px;
-    font-size: 0.82rem;
-    max-width: 122px;
   }
   .o .lineDate {
     top: auto;
@@ -1353,21 +1209,13 @@
   font-size: 0.95rem;
   font-weight: 600;
 }
-.dz .postFace,
-.o .faceBig {
+.dz .postFace {
   background: #ffdcab;
   color: #33190f;
 }
 .o.day.skPrint .gridCardBody,
 .o.day.skPrint .gridCard:hover .gridCardBody {
   color: #2a1d27;
-}
-.o :is(.searchResultDate, .searchResultMeta) {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 0.84rem;
-  font-weight: 600;
-  opacity: 0.75;
 }
 @container (max-width:760px) {
   .dz .sf {
@@ -1458,20 +1306,7 @@
     }
   }
 }
-.o .menuTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 2px 4px 12px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  opacity: 0.92;
-}
-.o .menuTop .key {
-  margin-right: 0;
-}
 .dz .postFace,
-.o .faceBig,
 .o .accountAvatarFallback {
   background: #f6ead8;
   color: #2a1a14;
@@ -1480,12 +1315,4 @@
   margin-top: 34px;
   font-size: 15.5px;
   opacity: 0.8;
-}
-.orig .riseFace {
-  background: #f6ead8;
-  color: #2a1a14;
-}
-.orig.day .riseFace {
-  background: #2a1d27;
-  color: #fff8f2;
 }

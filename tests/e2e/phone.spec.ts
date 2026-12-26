@@ -1,24 +1,23 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./app";
+import { expect, picture, test } from "./app";
 
 test("the menu rises from the bottom edge and sinks back", async ({ app, page }) => {
   await app.withDumps("on the phone", "and another");
-  const card = page.locator(".riseMenu .riseIn");
-  await expect(card).not.toBeInViewport();
+  const card = page.locator(".riseIn");
+  await expect(card).toBeHidden();
   await page.getByRole("button", { name: "Menu", exact: true }).tap();
   await expect(card).toBeInViewport({ ratio: 0.99 });
-  await expect(page.locator(".menuPanel")).toBeHidden();
-  await expect(card.getByRole("button", { name: "Change the theme" })).toBeVisible();
-  await page.locator(".riseMenu .riseShade").tap({ position: { x: 10, y: 100 } });
-  await expect(card).not.toBeInViewport();
+  await expect(card.getByRole("group", { name: "theme" }).getByRole("button")).toHaveCount(8);
+  await page.locator(".riseShade").tap({ position: { x: 10, y: 100 } });
+  await expect(card).toBeHidden();
 
-  await app.menu("calendar");
+  await app.tab("month");
   await expect(page.locator(".gridCard")).toHaveCount(2);
-  await app.menu("timeline");
+  await app.tab("timeline");
   await expect(app.lit).toContainText("on the phone");
   await page.getByRole("button", { name: "Menu", exact: true }).tap();
   await page.keyboard.press("Escape");
-  await expect(card).not.toBeInViewport();
+  await expect(card).toBeHidden();
 });
 
 test("signing up comes up over the composer and goes back down", async ({ app, page }) => {
@@ -114,8 +113,8 @@ test("nothing is wider than the screen", async ({ app, page }) => {
   await app.withDumps("a", "b");
   for (const theme of ["in the light", "prints", "spotlight", "landfill"]) {
     await app.pickTheme(theme);
-    for (const view of ["write", "timeline", "calendar"]) {
-      await app.menu(view);
+    for (const view of ["write", "timeline", "month"] as const) {
+      await app.tab(view);
       const wide = await page.evaluate(() => [
         document.documentElement.scrollWidth,
         document.querySelector(".dz")?.scrollLeft,
@@ -142,9 +141,9 @@ async function drag(page: Page, points: [x: number, y: number][], ms: number): P
 test("a card follows the finger: let go early and it stays, throw it down and it closes", async ({ app, page }) => {
   await app.withDumps("the newest", "the one before");
   await app.pickTheme("spotlight");
-  await app.menu("timeline");
+  await app.tab("timeline");
   await expect(app.lit).toContainText("the newest");
-  const menu = page.locator(".riseMenu .riseIn");
+  const menu = page.locator(".riseIn");
   const top = () => menu.evaluate((node) => Math.round(node.getBoundingClientRect().top));
   const settled = async () => {
     await expect(menu).toBeInViewport({ ratio: 0.99 });
@@ -165,18 +164,63 @@ test("a card follows the finger: let go early and it stays, throw it down and it
   await expect(menu).toBeHidden();
   await expect(app.lit).toContainText("the newest");
 
-  // sideways goes through the themes instead
-  await page.getByRole("button", { name: "Menu", exact: true }).tap();
-  await menu.getByRole("button", { name: "Change the theme" }).tap();
-  const row = page.locator(".themeRow");
-  await expect(app.sheet.getByRole("button", { name: "spotlight" })).toBeInViewport({ ratio: 1 });
+  // what it holds changes without it leaving the edge, and sideways goes through the faces instead
+  await app.openMenu();
+  await menu.getByRole("button", { name: "Your profile" }).tap();
+  const faces = page.locator(".peeps");
+  await expect(faces).toBeVisible();
   await page.waitForTimeout(700);
-  const before = await row.evaluate((node) => node.scrollLeft);
-  const { y } = (await row.boundingBox())!;
+  const bottom = await menu.evaluate((node) => Math.round(node.getBoundingClientRect().bottom));
+  expect(bottom).toBe(844);
+  const { y } = (await faces.boundingBox())!;
   await drag(page, [[300, y + 40], [280, y + 40], [220, y + 41], [120, y + 42], [60, y + 42]], 20); // prettier-ignore
-  await expect.poll(() => row.evaluate((node) => node.scrollLeft)).toBeGreaterThan(before + 60);
-  await expect(app.sheet).toBeVisible();
+  await expect.poll(() => faces.evaluate((node) => node.scrollLeft)).toBeGreaterThan(60);
+  await expect(menu).toBeVisible();
 });
+
+test("a list in a card scrolls, and pulls the card down once it is at its top", async ({ app, page }) => {
+  await app.withDumps(...Array.from({ length: 25 }, (_, k) => `bread number ${k}`));
+  await page.keyboard.press("Control+k");
+  await app.sheet.getByLabel("Search dumps").fill("bread");
+  const list = page.locator(".riseList");
+  await expect(list.locator("mark")).toHaveCount(25);
+  await page.waitForTimeout(700);
+  const top = () => page.locator(".riseIn").evaluate((node) => Math.round(node.getBoundingClientRect().top));
+  const home = await top();
+  const down = () => list.evaluate((node) => node.scrollTop);
+  await drag(page, [[190, 700], [190, 680], [190, 600], [190, 500], [190, 420]], 20); // prettier-ignore
+  await expect.poll(down).toBeGreaterThan(100);
+  expect(await top()).toBe(home);
+  await list.evaluate((node) => node.scrollTo({ top: 0, behavior: "instant" }));
+  await drag(page, [[190, 420], [190, 440], [190, 520], [190, 640], [190, 760]], 20); // prettier-ignore
+  await expect(app.sheet).toHaveCount(0);
+});
+
+for (const theme of ["prints", "wax"]) {
+  test(`${theme}: a dump that is too tall scrolls, also with a finger on its photos`, async ({ app, page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await app.withDumps("the canal at dusk. the water was the colour of a peach. it went on and on. ".repeat(3));
+    await app.pickTheme(theme);
+    await app.tab("timeline");
+    await app.lit.getByLabel("Put photos in this dump").setInputFiles([picture("one.png"), picture("two.png")]);
+    const photo = app.lit.getByRole("button", { name: /^Open photo 1/ });
+    await expect(photo).toBeVisible();
+    await app.still();
+    const last = app.lit.getByRole("button", { name: "Delete this dump" });
+    const under = async () => {
+      const [button, tabs] = [(await last.boundingBox())!, (await app.tabs.boundingBox())!];
+      return Math.max(0, Math.round(button.y + button.height - tabs.y));
+    };
+    expect(await under()).toBeGreaterThan(0);
+    const box = (await photo.boundingBox())!;
+    const y = Math.min(box.y + box.height / 2, 480);
+    const up = Array.from({ length: 9 }, (_, k): [number, number] => [box.x + 60, y - k * 30]);
+    await drag(page, up, 20);
+    await expect.poll(under).toBe(0);
+    await page.waitForTimeout(800); // and it stays there
+    expect(await under()).toBe(0);
+  });
+}
 
 test("the name is never under anything, and the dump button is above the tabs", async ({ app, page }) => {
   test.slow();
@@ -202,7 +246,7 @@ test("the name is never under anything, and the dump button is above the tabs", 
       .evaluate((node) => node.getBoundingClientRect().top);
   for (const theme of ["prints", "spotlight", "lights on", "wax", "landfill"]) {
     await app.pickTheme(theme);
-    await app.menu("write");
+    await app.tab("write");
     await page.waitForTimeout(900);
     const { y, height } = (await app.dumpButton.boundingBox())!;
     expect(y + height, theme).toBeLessThanOrEqual(await top(".tabs button"));
@@ -235,7 +279,7 @@ test("faces are round: a tall photo is cropped, and a drawn one can be picked in
   };
   for (const theme of ["wax", "in the light"]) {
     await app.pickTheme(theme);
-    await app.menu("profile");
+    await app.menu("Your profile");
     await app.sheet.getByLabel("Change your photo").setInputFiles({
       name: "tall.png",
       mimeType: "image/png",
@@ -250,7 +294,7 @@ test("faces are round: a tall photo is cropped, and a drawn one can be picked in
     await page.keyboard.press("Escape");
   }
 
-  await app.menu("profile");
+  await app.menu("Your profile");
   const drawn = app.sheet.getByRole("button", { name: /^Drawn face/ });
   await expect(drawn).toHaveCount(48);
   const there = () =>
@@ -270,7 +314,7 @@ test("from an iPhone's home screen the page takes back the strip under it", asyn
     Object.defineProperty(screen, "height", { value: 844 });
   });
   await app.withDumps("one", "two", "three", "four", "five");
-  await app.menu("timeline");
+  await app.tab("timeline");
   await page.waitForTimeout(1500);
   const short = page.locator("html[data-short]");
   await expect(short).toHaveCount(0);

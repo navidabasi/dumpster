@@ -244,6 +244,9 @@
   font-size: var(--fs, 24px);
   overflow-wrap: break-word;
 }
+.dz :is(.curBody, .dugBody) {
+  cursor: text;
+}
 .dz .acts {
   margin: 10px 0 0 -11px;
   display: flex;
@@ -256,11 +259,24 @@
   gap: 14px;
   width: 100%;
 }
-.dz .editForm textarea {
-  height: 190px;
+/* the words stay as they were when they turn into a box, and the box grows with them */
+.dz .editWords {
+  display: grid;
+  min-height: 3lh;
+}
+.dz .editWords::after {
+  content: attr(data-v) "\200b";
+  white-space: pre-wrap;
+  visibility: hidden;
+}
+.dz .editWords::after,
+.dz .editWords textarea {
+  grid-area: 1/1;
+  min-width: 0;
   width: 100%;
-  font-size: 25px;
-  line-height: 1.32;
+  max-height: calc(var(--H) * 0.4);
+  font: inherit;
+  letter-spacing: inherit;
 }
 .dz .editRow {
   display: flex;
@@ -321,12 +337,6 @@
   line-height: 1.18;
   letter-spacing: -0.015em;
   overflow-wrap: break-word;
-}
-.dz .dug .editForm textarea {
-  height: 180px;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.18;
 }
 
 @container (min-width: 761px) and (max-width: 1240px) {
@@ -548,105 +558,8 @@
 }
 
 /* ---- dialogs */
-.dz .glowBackdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  box-sizing: border-box;
-  padding: 0 16px 24px;
-  display: flex;
-  justify-content: center;
-  background: rgba(18, 8, 18, 0.55);
-}
-.dz .sheet {
-  --goBg: var(--pInk);
-  --goInk: var(--panel);
-  box-sizing: border-box;
-  max-height: 100%;
-  overflow: auto;
-  padding: 30px 32px;
-  border-radius: 34px;
-  background: var(--panel);
-  color: var(--pInk);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.dz .sheetHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.dz .sheetHead h2 {
-  margin: 0;
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.dz .sheetHead .key {
-  margin-right: -11px;
-}
-.dz .sheetWords {
-  margin: 0;
-  font-size: 18px;
-  line-height: 1.45;
-}
-.dz .glowSearch {
-  flex: none;
-  height: 56px;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0 20px;
-  border: 2px solid var(--pInk);
-  border-radius: 28px;
-  background: transparent;
-  font-size: 19px;
-  font-weight: 600;
-}
 .dz .found {
   margin: 0 0 6px;
   font-size: 16px;
   color: var(--pSoft);
-}
-.dz .unfold .found {
-  padding-top: 2px;
-}
-.dz .foundRow {
-  width: 100%;
-  padding: 9px 0;
-  text-align: left;
-  display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
-  gap: 12px;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-.dz .foundRow > span:first-child {
-  color: var(--pSoft);
-}
-.dz .sheet .faceRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.dz .sheetFace {
-  width: 64px;
-  height: 64px;
-  font-size: 26px;
-  margin-right: 8px;
-}
-.dz .glowForm {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.dz .glowForm .found {
-  margin: 0;
-}
-.dz .glowForm .pill {
-  align-self: flex-start;
 }

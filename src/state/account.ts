@@ -180,20 +180,21 @@ export function askSignOut(): void {
   void backend().then((b) => {
     const unsent = b.unsent();
     if (!unsent && !text.trim() && !draft.length) return signOut();
-    setState({ pop: null });
     ask({
       title: "sign out now?",
       body: unsent
         ? "some changes haven't reached your account yet. signing out here loses them."
         : "the dump you're writing isn't saved. signing out clears it.",
       label: "sign out anyway",
+      no: "stay",
+      icon: "exit",
       yes: signOut,
     });
   });
 }
 
 function signOut(): void {
-  setState({ sheet: null, ask: null, pop: null });
+  setState({ sheet: null });
   void backend()
     .then((b) => b.signOut())
     .catch((error: unknown) => say(wordsFor(error)));

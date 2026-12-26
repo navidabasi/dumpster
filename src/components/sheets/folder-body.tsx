@@ -8,7 +8,23 @@ import { Icon } from "../icon";
 
 export const folderTitle = (filing: string | null): string => (filing ? "put it in a folder" : "folders");
 
-/** Picks a folder for a dump, or just lists them. Looks the same in every theme. */
+type RowProps = { name: string; count?: number; on?: boolean; pick: () => void; bin?: () => void };
+
+/** `on` is left out where nothing is being picked. */
+function Row({ name, count, on, pick, bin }: RowProps) {
+  return (
+    <div className={on ? "folderRow on" : "folderRow"}>
+      <button type="button" className="riseRow" onClick={pick} aria-pressed={on}>
+        <span>{name}</span>
+        <b>{count}</b>
+        {on === undefined ? null : <i>{on ? <Icon name="check" size={20} /> : null}</i>}
+      </button>
+      {bin ? <Key label={`Delete the folder ${name}`} icon="trash" size={19} onClick={bin} /> : null}
+    </div>
+  );
+}
+
+/** Picks a folder for a dump, or just lists them. */
 export function FolderBody() {
   const folders = useApp((s) => s.folders);
   const dumps = useApp((s) => s.dumps);
@@ -33,66 +49,41 @@ export function FolderBody() {
   return (
     <>
       {folders.length ? (
-        <div className="folderList">
-          {folders.map((folder) => {
-            const on = filing !== null && current === folder.id;
-            return (
-              <div key={folder.id} className={on ? "folderRow on" : "folderRow"}>
-                <button type="button" className="folderPick" onClick={() => open(folder.id)} aria-pressed={on}>
-                  <Icon name={on ? "check" : "folder"} size={20} />
-                  <span>{folder.name}</span>
-                  <b>{dumps.filter((dump) => dump.folderId === folder.id).length}</b>
-                </button>
-                <Key
-                  label={`Delete the folder ${folder.name}`}
-                  icon="trash"
-                  size={18}
-                  className="bin show"
-                  onClick={() => askDeleteFolder(folder, "folder")}
-                />
-              </div>
-            );
-          })}
-          {filing && current ? (
-            <div className="folderRow">
-              <button type="button" className="folderPick" onClick={() => fileInto(null)} aria-pressed={false}>
-                <Icon name="nofolder" size={20} />
-                <span>no folder</span>
-                <b />
-              </button>
-            </div>
-          ) : null}
+        <div className="riseRows riseList" data-list>
+          {filing ? <Row name="no folder" on={!current} pick={() => fileInto(null)} /> : null}
+          {folders.map((folder) => (
+            <Row
+              key={folder.id}
+              name={folder.name}
+              count={dumps.filter((dump) => dump.folderId === folder.id).length}
+              on={filing ? current === folder.id : undefined}
+              pick={() => open(folder.id)}
+              bin={filing ? undefined : () => askDeleteFolder(folder, "folder")}
+            />
+          ))}
         </div>
       ) : (
-        <p className="folderNone">no folders yet. name your first one.</p>
+        <p className="riseSoft">no folders yet. name your first one.</p>
       )}
       <form
-        className="folderNew"
         onSubmit={(event) => {
           event.preventDefault();
           make();
         }}
       >
-        <span className="folderMark" aria-hidden="true">
-          <Icon name="folderplus" size={20} />
-        </span>
-        <input
-          type="text"
-          placeholder="name a new folder"
-          aria-label="New folder name"
-          maxLength={MAX_FOLDER_NAME}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="goKey"
-          disabled={!name.trim()}
-          aria-label="Create folder"
-          title="Create folder"
-        >
-          <Icon name="plus" size={20} />
-        </button>
+        <label className="riseField">
+          <Icon name="folderplus" size={22} />
+          <input
+            type="text"
+            placeholder="name a new folder"
+            aria-label="New folder name"
+            enterKeyHint="done"
+            maxLength={MAX_FOLDER_NAME}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Key label="Create folder" icon="plus" type="submit" className="makeKey" disabled={!name.trim()} />
+        </label>
       </form>
     </>
   );

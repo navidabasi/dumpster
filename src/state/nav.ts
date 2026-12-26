@@ -190,6 +190,7 @@ export function showSift(sift: string | null): void {
     view: "timeline",
     sift: sift !== null && s.sift === sift ? null : sift,
     i: 0,
+    sheet: null,
     pop: null,
     selecting: false,
     chosen: {},
@@ -200,12 +201,13 @@ export function showSift(sift: string | null): void {
 
 export const ask = (question: Ask): void => setState({ sheet: "confirm", ask: question });
 
+export const openSearch = (): void => setState({ sheet: "search", query: "", pop: null });
+
+/** Only says that it is closed: what it held stays, so the card isn't empty on its way down. */
 export function closeSheet(): void {
-  const { sheet, picking } = getState();
+  const { sheet, picking, ask: question } = getState();
   if (sheet === "looks" && picking) return donePicking();
-  setState(({ ask: question }) =>
-    question?.back ? { sheet: question.back, ask: null } : { sheet: null, ask: null, query: "", filing: null },
-  );
+  setState({ sheet: (sheet === "confirm" && question?.back) || null });
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;

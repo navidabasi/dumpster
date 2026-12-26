@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { openGate } from "@/state/account";
-import { goWrite } from "@/state/nav";
+import { goWrite, openSearch } from "@/state/nav";
 import { setState, shown, useApp } from "@/state/store";
 import type { Theme } from "@/lib/themes";
 import { Icon } from "../icon";
@@ -74,7 +74,7 @@ function emptyLine(sift: string | null, loading: boolean): string {
 function GlowHeader({ theme }: { theme: Theme }) {
   const ready = useApp((s) => s.ready);
   const signed = useApp((s) => s.account !== null);
-  const menu = useApp((s) => s.pop === "menu" || s.pop === "hint");
+  const menu = useApp((s) => s.sheet === "menu" || s.sheet === "hint");
   return (
     <header className="top">
       <div>
@@ -102,7 +102,7 @@ function GlowHeader({ theme }: { theme: Theme }) {
         <button
           type="button"
           className="topKey"
-          onClick={() => setState({ sheet: "search" })}
+          onClick={openSearch}
           aria-label="Search your dumps"
           title="Search (Cmd/Ctrl + K)"
         >
@@ -120,8 +120,7 @@ function GlowHeader({ theme }: { theme: Theme }) {
         <button
           type="button"
           className="topKey"
-          data-pop="1"
-          onClick={() => setState({ pop: menu ? null : "menu" })}
+          onClick={() => setState({ sheet: "menu" })}
           aria-expanded={menu}
           aria-label="Menu"
         >

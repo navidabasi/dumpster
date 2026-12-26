@@ -16,6 +16,7 @@ export function useSearch() {
   );
   return {
     query,
+    words,
     short,
     count: found.length,
     hits: found.slice(0, MOST),

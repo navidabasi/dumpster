@@ -1,7 +1,18 @@
 /** One line, shortened with dots. */
 export function cut(text: string, length: number): string {
   const line = text.replace(/\s+/g, " ");
-  return line.length > length ? `${line.slice(0, length - 3).trim()}...` : line;
+  return line.length > length ? `${line.slice(0, length - 3).trimEnd()}...` : line;
+}
+
+/** The part of a dump that has these words in it: what comes before them, the words, and what comes after. */
+export function around(body: string, words: string, length: number): [before: string, words: string, after: string] {
+  const line = body.replace(/\s+/g, " ");
+  const at = line.toLowerCase().indexOf(words);
+  if (at < 0) return [cut(line, length), "", ""];
+  // starts at the beginning of a word, a little before
+  const from = at > 40 ? Math.min(at, line.indexOf(" ", at - 40) + 1) : 0;
+  const end = at + words.length;
+  return [(from ? "..." : "") + line.slice(from, at), line.slice(at, end), cut(line.slice(end), length - 40)];
 }
 
 export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;

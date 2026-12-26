@@ -20,15 +20,19 @@ for (const theme of THEMES) {
     test.slow();
     await app.withDumps("one", "two", "three");
     await app.pickTheme(theme);
-    for (const view of ["write", "timeline", "calendar", "timeline", "write"]) {
-      await app.menu(view);
+    for (const view of ["write", "timeline", "month", "timeline", "write"] as const) {
+      await app.tab(view);
       await page.waitForTimeout(700);
       expect(await pushed(page), view).toEqual(STILL);
       // walking through everything with the keyboard focuses each thing in turn
       for (let k = 0; k < 14; k++) await page.keyboard.press("Tab");
       expect(await pushed(page), `${view}, after tabbing`).toEqual(STILL);
     }
-    for (const open of [() => page.keyboard.press("Control+k"), () => app.menu("folders"), () => app.menu("profile")]) {
+    for (const open of [
+      () => page.keyboard.press("Control+k"),
+      () => app.menu("folders"),
+      () => app.menu("Your profile"),
+    ]) {
       await open();
       await expect(app.sheet).toBeVisible();
       expect(await pushed(page)).toEqual(STILL);

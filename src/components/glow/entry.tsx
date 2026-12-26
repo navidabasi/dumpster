@@ -5,7 +5,7 @@ import { blobSize } from "@/lib/text";
 import type { Theme } from "@/lib/themes";
 import { openPhoto } from "@/state/nav";
 import { useApp } from "@/state/store";
-import { DateBox, EditRow, ReadRow, useEditBox } from "../edit-tools";
+import { clickToEdit, EditPhotos, EditRow, ReadRow, useDay, useEditBox } from "../edit-tools";
 import { Deal } from "../photos";
 import { Section } from "../section";
 import { Cord } from "./write";
@@ -25,13 +25,18 @@ export function DumpExtras({ dump, k }: { dump: Dump; k: number }) {
   );
 }
 
-export function EditForm({ dump, theme, className }: { dump: Dump; theme: Theme; className?: string }) {
+type Form = { dump: Dump; theme: Theme; className: string; style?: CSSProperties };
+
+export function EditForm({ dump, theme, className, style }: Form) {
   const box = useEditBox();
   return (
     <div className="editForm">
-      <textarea {...box} className={className} style={{ caretColor: theme.caret }} />
+      <div className={`editWords ${className}`} style={style} data-v={box.value}>
+        <textarea {...box} style={{ caretColor: theme.caret }} />
+      </div>
+      <EditPhotos dump={dump} />
       <div className="editRow">
-        <EditRow dump={dump} size={22} save="pill dumpb" date={<DateBox className="dateB" scheme={theme.scheme} />} />
+        <EditRow dump={dump} size={22} save="pill dumpb" />
       </div>
     </div>
   );
@@ -42,6 +47,7 @@ type Props = { dump: Dump; k: number; theme: Theme; wax?: string };
 /** One dump in its own blob, hanging from the one above it. */
 export const GlowEntry = memo(function GlowEntry({ dump, k, theme, wax }: Props) {
   const editing = useApp((s) => s.edit === dump.id);
+  const day = useDay(dump);
   return (
     <Section id={dump.id} k={k} className="gsec">
       <Cord theme={theme} wax={wax} id={dump.id} />
@@ -51,13 +57,14 @@ export const GlowEntry = memo(function GlowEntry({ dump, k, theme, wax }: Props)
         data-lift="1"
         data-body={wax}
         data-key={dump.id}
+        onClick={clickToEdit(dump)}
         style={{ "--fs": blobSize(dump.body.length, false) } as CSSProperties}
       >
+        <time className="script curDate">{shortDate(day)}</time>
         {editing ? (
-          <EditForm dump={dump} theme={theme} className="words" />
+          <EditForm dump={dump} theme={theme} className="words curBody" />
         ) : (
           <>
-            <time className="script curDate">{shortDate(dump.date)}</time>
             <p className="words curBody">{dump.body}</p>
             <DumpExtras dump={dump} k={k} />
           </>

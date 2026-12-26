@@ -182,17 +182,12 @@ export function putBack(body: string, photos: DraftPhoto[]): void {
   if (back.length) void changePhotos((store) => back.forEach((photo) => store.put(photo.blob, photo.id)));
 }
 
-export function addPhotos(files: File[]): void {
-  const { draft } = getState();
-  const room = MAX_PHOTOS - draft.length;
+/** The photos among these files that fit in a dump that has `taken` already. Says so when some don't. */
+export function fitting(files: File[], taken: number): PhotoFile[] {
   const good = files.filter((file) => IMAGE_TYPES.includes(file.type) && file.size > 0 && file.size <= MAX_PHOTO_BYTES);
-  const added = good.slice(0, room).map((file): DraftPhoto => ({
-    id: newId(),
-    type: file.type,
-    size: file.size,
-    blob: file,
-    url: URL.createObjectURL(file),
-  }));
+  const added = good
+    .slice(0, Math.max(0, MAX_PHOTOS - taken))
+    .map((file) => ({ id: newId(), type: file.type, size: file.size, blob: file }));
   if (added.length < files.length) {
     say(
       good.length < files.length
@@ -200,6 +195,12 @@ export function addPhotos(files: File[]): void {
         : `up to ${MAX_PHOTOS} photos in one dump.`,
     );
   }
+  return added;
+}
+
+export function addPhotos(files: File[]): void {
+  const { draft } = getState();
+  const added = fitting(files, draft.length).map((photo) => ({ ...photo, url: URL.createObjectURL(photo.blob) }));
   if (!added.length) return;
   setState({ draft: [...draft, ...added] });
   void changePhotos((store) => added.forEach((photo) => store.put(photo.blob, photo.id)));
@@ -209,7 +210,7 @@ export function removePhoto(k: number): void {
   const { draft } = getState();
   const photo = draft[k];
   if (!photo) return;
-  setState({ draft: draft.filter((other) => other !== photo), sheet: null, ask: null });
+  setState({ draft: draft.filter((other) => other !== photo), sheet: null });
   URL.revokeObjectURL(photo.url);
   void changePhotos((store) => store.delete(photo.id));
 }

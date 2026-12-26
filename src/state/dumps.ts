@@ -9,6 +9,7 @@ import {
   clearDraft,
   draftId,
   draftReady,
+  fitting,
   guestFolders,
   guestFoldersMoved,
   markTried,
@@ -17,7 +18,7 @@ import {
   setWaiting,
 } from "./draft";
 import { burst } from "./motion";
-import { ask, go, say } from "./nav";
+import { ask, go, say, scrollToSection } from "./nav";
 import { showPhotoFrom } from "./photos";
 import { calm, rig } from "./rig";
 import { type DraftPhoto, folderName, getState, setState, shown } from "./store";
@@ -133,7 +134,27 @@ export function likeDraft(from: Element): void {
 }
 
 export function startEdit(dump: Dump): void {
-  if (getState().edit !== dump.id) setState({ edit: dump.id, editText: dump.body, editDate: dump.date });
+  const s = getState();
+  if (s.edit === dump.id) return;
+  setState({ edit: dump.id, editText: dump.body, editDate: dump.date });
+  // one of its neighbours: bring it into the light first
+  const section = shown(s).findIndex((other) => other.id === dump.id) + 1;
+  if (section && section !== rig.section) scrollToSection(false, section);
+}
+
+/** More photos for a dump that is already saved. */
+export async function attach(dump: Dump, files: File[]): Promise<void> {
+  const { account, adding } = getState();
+  if (!account || adding) return;
+  const photos = fitting(files, dump.photos.length);
+  if (!photos.length) return;
+  setState({ adding: dump.id });
+  try {
+    await (await backend()).addPhotos(account.uid, dump.id, photos);
+  } catch (error) {
+    complain(error);
+  }
+  setState({ adding: null });
 }
 
 export function saveEdit(): void {
@@ -165,7 +186,6 @@ function remove(dumps: Dump[]): void {
     chosen: {},
     selecting: false,
     sheet: null,
-    ask: null,
     flip: s.flip + 1,
   });
   void backend()
@@ -180,8 +200,9 @@ function remove(dumps: Dump[]): void {
 export const askDelete = (dump: Dump): void =>
   ask({
     title: "delete this dump?",
-    body: "the words and every photo in it go for good.",
+    body: dump.photos.length ? "the words and every photo in it go for good." : "the words go for good.",
     label: "delete",
+    dump,
     yes: () => remove([dump]),
   });
 
@@ -206,15 +227,17 @@ export const askDeletePhoto = (dump: Dump, photo: Photo): void =>
     title: "delete this photo?",
     body: "the words stay, the photo goes for good.",
     label: "delete",
+    dump,
+    photo,
     yes: () => {
       const { account, photo: open } = getState();
       const left = dump.photos.filter((other) => other.path !== photo.path);
       setState({
         sheet: null,
-        ask: null,
         zoomed: false,
         from: null,
-        photo: left.length ? Math.min(open ?? 0, left.length - 1) : null,
+        // null while the photo is taken out of a dump that is being edited
+        photo: open === null || !left.length ? null : Math.min(open, left.length - 1),
       });
       if (!account) return;
       const before = fromAccount;
@@ -260,13 +283,13 @@ function sendFolder(uid: string, folder: Folder): void {
 /** Puts whatever the folder dialog was opened for into this folder, or into none. */
 export function fileInto(folderId: string | null): void {
   const { filing } = getState();
-  setState({ sheet: null, filing: null, ...(filing === "draft" ? { draftFolder: folderId } : {}) });
+  setState({ sheet: null, ...(filing === "draft" ? { draftFolder: folderId } : {}) });
   if (filing && filing !== "draft") patch(filing, { folderId });
 }
 
 function deleteFolder(folder: Folder, back?: "folder"): void {
   const s = getState();
-  setState({ draftFolder: s.draftFolder === folder.id ? null : s.draftFolder, sheet: back ?? null, ask: null });
+  setState({ draftFolder: s.draftFolder === folder.id ? null : s.draftFolder, sheet: back ?? null });
   if (s.sift === folder.id) go({ sift: null, i: 0 });
   if (!s.account) return setState({ folders: s.folders.filter((other) => other.id !== folder.id) });
   const { uid } = s.account;

@@ -4,6 +4,7 @@ import { shortDate } from "@/lib/dates";
 import { blobSize } from "@/lib/text";
 import { SOIL, type Theme } from "@/lib/themes";
 import { useApp } from "@/state/store";
+import { clickToEdit, useDay } from "../edit-tools";
 import { Section } from "../section";
 import { DumpExtras, EditForm } from "./entry";
 
@@ -36,6 +37,7 @@ type Props = {
 /** The landfill: every dump is a layer of soil. */
 export const Layer = memo(function Layer({ dump, k, seed, theme, fresh }: Props) {
   const editing = useApp((s) => s.edit === dump.id);
+  const day = useDay(dump);
   const [bg, ink] = soil(k);
   return (
     <Section
@@ -46,12 +48,12 @@ export const Layer = memo(function Layer({ dump, k, seed, theme, fresh }: Props)
       style={{ background: bg, color: ink }}
     >
       <Edge seed={seed} fill={bg} />
-      <article className="dug">
+      <article className="dug" onClick={clickToEdit(dump)}>
+        <h2>{shortDate(day)}</h2>
         {editing ? (
-          <EditForm dump={dump} theme={theme} />
+          <EditForm dump={dump} theme={theme} className="dugBody" style={wordSize(dump.body)} />
         ) : (
           <>
-            <h2>{shortDate(dump.date)}</h2>
             <p className="dugBody" style={wordSize(dump.body)}>
               {dump.body}
             </p>

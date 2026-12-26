@@ -62,6 +62,13 @@
   opacity: 1;
 }
 .o .accountState {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -119,9 +126,6 @@
     text-shadow 240ms ease,
     opacity 240ms ease;
 }
-.o .menuRoot {
-  position: relative;
-}
 .o .headerActions {
   display: flex;
   align-items: center;
@@ -156,37 +160,6 @@
   place-items: center;
   cursor: pointer;
   padding: 0;
-}
-.o .menuPanel {
-  position: absolute;
-  top: 42px;
-  right: 0;
-  width: 232px;
-  border-radius: 14px;
-  padding: 8px;
-  background: rgba(243, 237, 228, 0.96);
-  color: #2c2629;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 18px 34px rgba(20, 9, 25, 0.24);
-  display: grid;
-  gap: 4px;
-}
-.o .menuItem {
-  border: 0;
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: transparent;
-  text-align: left;
-  color: inherit;
-  font-size: 0.95rem;
-  cursor: pointer;
-}
-.o .menuItem:hover:not(:disabled) {
-  background: rgba(20, 12, 20, 0.08);
-}
-.o .menuItem:disabled {
-  opacity: 0.44;
-  cursor: not-allowed;
 }
 .o .snapScroller {
   position: relative;
@@ -398,27 +371,6 @@
   white-space: nowrap;
   opacity: calc(0.4 + (var(--reveal) * 0.6));
 }
-.o .fieldLabel {
-  color: rgba(255, 255, 244, 0.74);
-  font-size: 0.85rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.o .dateInput {
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(8px);
-  color: var(--ink);
-  padding: 7px 10px;
-  font-size: 0.86rem;
-  color-scheme: dark;
-}
-.o .dateInput:focus {
-  outline: none;
-  border-color: rgba(255, 255, 255, 0.36);
-  background: rgba(255, 255, 255, 0.12);
-}
 .o .endSpacer {
   /* at least so tall that the last dump can come up into the light */
   min-height: max(calc(var(--H) * 0.46), calc(var(--H) - 780px));
@@ -439,123 +391,6 @@
 }
 .o .emptyState:focus-visible {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
-}
-.o .modalBackdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(8, 6, 14, 0.72);
-  backdrop-filter: blur(12px);
-}
-.o .modalCard,
-.o .confirmCard {
-  position: relative;
-  width: min(450px, 94cqi);
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  background: rgba(254, 248, 238, 0.95);
-  color: #2f272b;
-  box-shadow: 0 24px 48px rgba(18, 9, 22, 0.36);
-  padding: 22px;
-  display: grid;
-  gap: 12px;
-}
-.o .modalCard h2,
-.o .confirmCard h2 {
-  font-family: inherit;
-  font-size: 1.42rem;
-}
-.o .modalCard p,
-.o .confirmCard p {
-  color: rgba(47, 39, 43, 0.82);
-  line-height: 1.45;
-}
-.o .profileCard {
-  width: min(520px, 95cqi);
-}
-.o .searchCard {
-  width: min(680px, 96cqi);
-  max-height: min(calc(var(--H) * 0.72), 760px);
-  overflow: hidden;
-  grid-template-rows: auto auto auto minmax(140px, 1fr);
-}
-.o .searchHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.o .searchInput {
-  border-radius: 12px;
-  border: 1px solid rgba(35, 25, 38, 0.22);
-  padding: 12px 14px;
-  font-size: 1rem;
-  background: rgba(255, 255, 255, 0.9);
-  color: #2f272b;
-}
-.o .searchInput:focus {
-  outline: 2px solid rgba(194, 153, 76, 0.42);
-}
-.o .searchResults {
-  display: grid;
-  gap: 8px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.o .searchResultItem {
-  border: 1px solid rgba(35, 25, 38, 0.15);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.62);
-  color: #2f272b;
-  text-align: left;
-  padding: 10px 12px;
-  display: grid;
-  gap: 4px;
-  cursor: pointer;
-}
-.o .searchResultItem:hover {
-  background: rgba(255, 255, 255, 0.85);
-}
-.o .searchResultDate {
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: rgba(47, 39, 43, 0.65);
-}
-.o .searchResultBody {
-  font-size: 0.94rem;
-  line-height: 1.4;
-}
-.o .searchResultMeta {
-  font-size: 0.76rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: rgba(47, 39, 43, 0.62);
-}
-.o .searchEmpty {
-  font-size: 0.9rem;
-  color: rgba(47, 39, 43, 0.68);
-}
-.o .helperText {
-  font-size: 0.84rem;
-  color: rgba(47, 39, 43, 0.72);
-}
-.o .emailInput {
-  border-radius: 10px;
-  border: 1px solid rgba(35, 25, 38, 0.22);
-  padding: 10px 12px;
-  font-size: 0.95rem;
-  background: rgba(255, 255, 255, 0.88);
-}
-.o .readOnlyInput {
-  background: rgba(241, 238, 232, 0.88);
-  color: rgba(47, 39, 43, 0.72);
-}
-.o .emailInput:focus {
-  outline: 2px solid rgba(194, 153, 76, 0.42);
 }
 @keyframes lavaShift {
   0% {
@@ -650,10 +485,6 @@
   .o .menuLine {
     width: 20px;
   }
-  .o .menuItem {
-    padding: 13px 14px;
-    font-size: 1rem;
-  }
   .o .timelineActions {
     justify-content: flex-end;
   }
@@ -709,22 +540,6 @@
     margin-bottom: 4px;
     font-size: 0.68rem;
   }
-  .o .modalBackdrop {
-    padding: 10px;
-  }
-  .o .modalCard,
-  .o .confirmCard {
-    width: 96cqi;
-    padding: 18px;
-    border-radius: 16px;
-  }
-  .o .profileCard {
-    width: 96cqi;
-  }
-  .o .emailInput {
-    padding: 12px 14px;
-    font-size: 1rem;
-  }
   .o .snapScroller {
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
@@ -734,8 +549,7 @@
     display: none;
   }
   .o .menuButton,
-  .o .searchTrigger,
-  .o .menuItem {
+  .o .searchTrigger {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }

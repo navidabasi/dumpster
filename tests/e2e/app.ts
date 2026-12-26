@@ -54,15 +54,21 @@ export class App {
     await expect(this.gate).toBeHidden({ timeout: 15_000 });
   }
 
-  /** From the menu, which is a dropdown or slides in from the side. */
-  async menu(name: string): Promise<void> {
+  async tab(name: "write" | "timeline" | "month"): Promise<void> {
+    await this.tabs.getByRole("button", { name }).click();
+  }
+
+  async openMenu(): Promise<void> {
     await this.page.getByRole("button", { name: "Menu", exact: true }).click();
-    await this.page.locator(".menuItem:visible, .rise.open .riseRow:visible").filter({ hasText: name }).first().click();
+  }
+
+  async menu(name: string): Promise<void> {
+    await this.openMenu();
+    await this.sheet.getByRole("button", { name }).click();
   }
 
   async pickTheme(name: string): Promise<void> {
-    await this.page.getByRole("button", { name: "Menu", exact: true }).click();
-    await this.page.locator(".menuTop .key:visible, .rise.open .riseKeys .key:visible").first().click();
+    await this.openMenu();
     await this.sheet.getByRole("button", { name, exact: true }).click();
     await this.page.keyboard.press("Escape");
     await expect(this.sheet).toHaveCount(0);
@@ -71,9 +77,18 @@ export class App {
   /** New accounts choose a theme after their first dump. Keeps the one that is on, and closes the menu that follows. */
   async keepTheme(): Promise<void> {
     await this.sheet.getByRole("button", { name: "keep this one" }).click();
-    await expect(this.page.locator(".themeHint:visible")).toBeVisible();
+    await expect(this.sheet).toContainText("your theme lives here.");
     await this.page.keyboard.press("Escape");
-    await expect(this.page.locator(".themeHint:visible")).toHaveCount(0);
+    await expect(this.sheet).toHaveCount(0);
+  }
+
+  /** Waits until the page stopped gliding: Playwright scrolls to what it presses, and mid-glide that skips a dump. */
+  async still(): Promise<void> {
+    const top = () => this.page.evaluate(() => document.querySelector("[data-scroll]")!.scrollTop);
+    for (let before = -1, now = await top(); now !== before; now = await top()) {
+      before = now;
+      await this.page.waitForTimeout(500);
+    }
   }
 
   /** Signs up and puts dumps in, dated today unless given a day. The first one ends up newest. */

@@ -11,6 +11,7 @@ import "@/styles/light.css";
 import "@/styles/light-tuning.css";
 import "@/styles/glow.css";
 import "@/styles/app.css";
+import "@/styles/cards.css";
 
 const priestacy = localFont({
   src: "./fonts/Priestacy.otf",

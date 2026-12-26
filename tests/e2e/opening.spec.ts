@@ -49,7 +49,7 @@ test("the light switch sounds once per session, and only in the default theme", 
   });
   const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard.length);
   await app.open();
-  expect(await heard()).toBe(0); // the browser allows no sound yet
+  // most browsers allow no sound before the first click, some do: it is one either way
   await app.box.click();
   await expect.poll(heard).toBe(1);
   await page.waitForTimeout(300);

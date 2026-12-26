@@ -3,21 +3,25 @@ import { expect, picture, test } from "./app";
 const PAGES = ["in the light", "daylight", "prints", "daylight prints"];
 const GLOWING = ["spotlight", "lights on", "wax", "landfill"];
 
-test("the picker lists the eight themes, and there is no light mode anywhere else", async ({ app, page }) => {
+test("the menu has the eight themes, and stays open while you try them", async ({ app, page }) => {
   await app.open();
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(page.locator(".menuPanel")).not.toContainText(/mode|theme/);
-  await page.locator(".menuPanel").getByRole("button", { name: "Change the theme" }).click();
-  await expect(page.locator(".themePick")).toHaveText([
-    "in the light",
-    "daylight",
-    "prints",
-    "daylight prints",
-    "spotlight",
-    "lights on",
-    "wax",
-    "landfill",
-  ]);
+  await app.openMenu();
+  const themes = app.sheet.getByRole("group", { name: "theme" }).getByRole("button");
+  const names = await themes.evaluateAll((all) => all.map((node) => node.getAttribute("aria-label")));
+  expect(names).toEqual([...PAGES, ...GLOWING]);
+  await themes.nth(6).click();
+  await expect(page.locator(".blob.write")).toBeVisible();
+  await themes.nth(0).click();
+  await expect(themes.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(app.sheet).toContainText("in the light");
+
+  // a mouse can pull it down too, from anywhere on it
+  const row = (await app.sheet.getByRole("button", { name: "favorites" }).boundingBox())!;
+  await page.mouse.move(row.x + 100, row.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(row.x + 100, row.y + 300, { steps: 6 });
+  await page.mouse.up();
+  await expect(app.sheet).toHaveCount(0);
 });
 
 for (const theme of [...PAGES, ...GLOWING]) {
@@ -31,19 +35,44 @@ for (const theme of [...PAGES, ...GLOWING]) {
     await app.dumpButton.click();
 
     await expect(app.lit).toContainText(`written in ${theme}`, { timeout: 20_000 });
+    await app.still();
     await app.lit.getByRole("button", { name: "Add to favorites" }).click();
     await expect(app.lit.getByRole("button", { name: "Remove from favorites" })).toBeVisible();
-    await page.waitForTimeout(1200);
     await page.keyboard.press("ArrowDown");
     await expect(app.lit).toContainText("the one before");
-    // Playwright scrolls to what it presses; while the page is still gliding, that sends it on to the next dump
-    await page.waitForTimeout(1200);
-    await app.lit.getByRole("button", { name: "Edit this dump" }).click();
-    await app.lit.getByRole("textbox", { name: "Edit this dump" }).fill("changed here");
+    await app.still();
+    await app.lit.getByText("the one before").click();
+    const words = app.lit.getByRole("textbox", { name: "Edit this dump" });
+    await words.fill("changed here");
+    // folders and dates come from the row under it, and the way back is right there
+    await app.lit.getByRole("button", { name: "Put it in a folder" }).click();
+    await expect(app.sheet).toContainText("no folders yet.");
+    await page.keyboard.press("Escape");
+    await expect(app.sheet).toHaveCount(0);
+    await expect(words).toHaveValue("changed here");
     await app.lit.getByRole("button", { name: "dump it." }).click();
     await expect(app.lit).toContainText("changed here");
+    await app.lit.getByLabel("Put photos in this dump").setInputFiles([picture("two.png"), picture("three.png")]);
+    await expect(app.lit.getByRole("button", { name: /^Open photo/ })).toHaveCount(2);
 
-    await app.menu("calendar");
+    // while editing, each photo has a way out and there is room for more
+    await app.lit.getByText("changed here").click();
+    await expect(app.lit.locator(".strip")).toContainText("2 of 5");
+    await app.lit.getByRole("button", { name: "Delete photo 2" }).click();
+    await app.sheet.getByRole("button", { name: "keep it" }).click();
+    await expect(app.sheet).toHaveCount(0);
+    await app.lit.getByRole("button", { name: "Delete photo 2" }).click();
+    await app.sheet.getByRole("button", { name: "delete", exact: true }).click();
+    await expect(app.lit.locator(".strip")).toContainText("1 of 5");
+    await expect(page.getByRole("dialog", { name: "Photos in this dump" })).toHaveCount(0);
+    await app.lit.getByRole("button", { name: "Stop editing" }).click();
+
+    // the face in the corner opens the profile
+    await page.locator("header").getByRole("button", { name: "Your profile" }).click();
+    await expect(page.getByRole("dialog", { name: "profile" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await app.tab("month");
     const today = new Date();
     if (pages) {
       await expect(page.locator(".gridCard")).toHaveCount(3);
@@ -72,8 +101,7 @@ for (const theme of [...PAGES, ...GLOWING]) {
     await expect(page.locator(".accountAvatar, .face").first()).toBeVisible();
     await page.waitForTimeout(600);
     expect(new Set(seen).size).toBe(1);
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await page.locator(".menuTop .key:visible, .rise.open .riseKeys .key:visible").first().click();
+    await app.openMenu();
     await expect(app.sheet.getByRole("button", { name: theme, exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 }
@@ -121,11 +149,8 @@ test("new people pick a theme after their first dump, and see where to find it a
   await expect(page.locator(".shell.day")).toBeVisible();
   await app.sheet.getByRole("button", { name: "keep this one" }).click();
 
-  await expect(page.locator(".menuPanel")).toContainText("your theme lives up here.");
-  const key = page.locator(".menuPanel").getByRole("button", { name: "Change the theme" });
-  await expect(key).toBeFocused();
-  await key.click();
-  await expect(app.sheet.getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(app.sheet).toHaveAccessibleName("Menu");
+  await expect(app.sheet).toContainText("your theme lives here.");
   await page.keyboard.press("Escape");
 
   await page.reload();

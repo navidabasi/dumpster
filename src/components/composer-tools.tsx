@@ -1,11 +1,9 @@
 import type { ChangeEvent, KeyboardEvent } from "react";
-import { IMAGE_TYPES } from "@/data/types";
 import { addPhotos } from "@/state/draft";
 import { dumpIt, likeDraft } from "@/state/dumps";
 import { rig } from "@/state/rig";
 import { folderName, setState, useApp } from "@/state/store";
-import { heartLabel, Key } from "./buttons";
-import { Icon } from "./icon";
+import { ClipKey, heartLabel, Key } from "./buttons";
 
 export const COMPOSER_ID = "dumpster-composer";
 
@@ -45,11 +43,6 @@ export function ComposerKeys({ heart, size, className }: { heart: number; size: 
   const folder = useApp((s) => folderName(s.folders, s.draftFolder));
   const busy = useApp((s) => s.phase === "melting");
 
-  function pick(event: ChangeEvent<HTMLInputElement>) {
-    addPhotos([...(event.target.files ?? [])]);
-    event.target.value = "";
-  }
-
   return (
     <span className={className ? `keys ${className}` : "keys"}>
       <Key
@@ -61,18 +54,7 @@ export function ComposerKeys({ heart, size, className }: { heart: number; size: 
         disabled={busy}
         onClick={(event) => likeDraft(event.currentTarget)}
       />
-      <label className="key clipKey" title="Add photos">
-        <Icon name="clip" size={size} />
-        {count ? <b className="cnt">{count}</b> : null}
-        <input
-          type="file"
-          accept={IMAGE_TYPES.join(",")}
-          multiple
-          disabled={busy}
-          onChange={pick}
-          aria-label="Add photos"
-        />
-      </label>
+      <ClipKey label="Add photos" size={size} count={count} busy={busy} pick={addPhotos} />
       <Key
         label={folder ? `Goes in ${folder}. Change the folder` : "Put it in a folder"}
         icon="folder"

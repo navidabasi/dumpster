@@ -17,11 +17,8 @@ import { Gate } from "./gate";
 import { GlowTheme } from "./glow/glow-theme";
 import { Sky } from "./glow/sky";
 import { LightTheme } from "./light/light-theme";
-import { MenuCard } from "./menu-card";
-import { GlowSheet } from "./sheets/glow-sheet";
-import { LightSheet } from "./sheets/light-sheet";
+import { Cards } from "./sheets/cards";
 import { Sift } from "./sift";
-import { ThemeCard } from "./theme-card";
 import { Update } from "./update";
 import { Viewer } from "./viewer";
 
@@ -63,7 +60,6 @@ export function Dumpster() {
   const name = useApp((s) => s.theme);
   const view = useApp((s) => s.view);
   const dir = useApp((s) => s.dir);
-  const sheet = useApp((s) => s.sheet);
   const gate = useApp((s) => s.gate);
   const gone = useApp((s) => s.gone);
   const photo = useApp((s) => s.photo);
@@ -79,15 +75,17 @@ export function Dumpster() {
   }, []);
 
   return (
-    <div ref={root} className={`dz ${theme.cls}${theme.day ? " day" : ""}`} style={varsOf(theme, TAB[view], dir)}>
+    <div
+      ref={root}
+      className={`dz ${theme.cls}${theme.day ? " day" : ""}${theme.print ? " print" : ""}`}
+      style={varsOf(theme, TAB[view], dir)}
+    >
       {name === "landfill" && viewing ? <Sky /> : null}
       {theme.theatre ? <LightTheme theme={theme} away={away} /> : <GlowTheme theme={theme} away={away} />}
       <Sift />
       <div className="ghosts" aria-hidden="true" />
       <div className="fx" aria-hidden="true" />
-      {sheet && sheet !== "looks" ? theme.theatre ? <LightSheet sheet={sheet} /> : <GlowSheet sheet={sheet} /> : null}
-      <MenuCard />
-      <ThemeCard />
+      <Cards />
       {gate ? <Gate mode={gate} /> : null}
       {viewing ? <Viewer dump={dump} at={photo} theme={theme} /> : null}
       <Notice />

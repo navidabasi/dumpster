@@ -43,6 +43,7 @@ const askTakeOff = (k: number) => (event: MouseEvent) => {
     title: "take this photo off?",
     body: "it only comes off this draft.",
     label: "take it off",
+    icon: "x",
     yes: () => removePhoto(k),
   });
 };

@@ -1,10 +1,19 @@
-import type { ChangeEvent } from "react";
-import type { Dump } from "@/data/types";
-import { askDelete, saveEdit, startEdit } from "@/state/dumps";
+import type { ChangeEvent, MouseEvent } from "react";
+import { type Dump, MAX_PHOTOS } from "@/data/types";
+import { isIsoDay } from "@/lib/dates";
+import { askDelete, askDeletePhoto, attach, saveEdit, startEdit } from "@/state/dumps";
 import { rig } from "@/state/rig";
 import { folderName, setState, useApp } from "@/state/store";
-import { fileLabel, Heart, Key } from "./buttons";
+import { ClipKey, fileLabel, Heart, Key } from "./buttons";
 import { onSendKey } from "./composer-tools";
+import { Icon } from "./icon";
+import { Pic } from "./photos";
+
+/** A click on a dump's words starts editing; selecting them or pressing a button does not. */
+export const clickToEdit = (dump: Dump) => (event: MouseEvent) => {
+  if ((event.target as Element).closest("button, input, label") || window.getSelection()?.toString()) return;
+  startEdit(dump);
+};
 
 const stopEdit = () => setState({ edit: null });
 
@@ -29,24 +38,65 @@ export function useEditBox() {
   };
 }
 
-export function DateBox({ className, scheme }: { className: string; scheme?: "dark" | "light" }) {
+/** The day to show on a dump: while it is being edited, the one just picked. */
+export const useDay = (dump: Dump): string =>
+  useApp((s) => (s.edit === dump.id && isIsoDay(s.editDate) ? s.editDate : dump.date));
+
+/** Opens the phone's or the browser's own calendar. The day itself is already on the dump. */
+function DateKey({ size }: { size: number }) {
   const value = useApp((s) => s.editDate);
   return (
-    <input
-      type="date"
-      className={className}
-      aria-label="Date of this dump"
-      value={value}
-      max="9999-12-31"
-      onChange={(event) => setState({ editDate: event.target.value })}
-      style={scheme ? { colorScheme: scheme } : undefined}
-    />
+    <span className="key dateKey" title="Change the date">
+      <Icon name="cal" size={size} />
+      <input
+        type="date"
+        aria-label="Date of this dump"
+        value={value}
+        max="9999-12-31"
+        onChange={(event) => setState({ editDate: event.target.value })}
+        // a finger opens the calendar by itself; a mouse would have to find the little arrow
+        onClick={(event) => matchMedia("(pointer: fine)").matches && event.currentTarget.showPicker?.()}
+      />
+    </span>
   );
 }
 
-/** Folder and date on one side, stop and save on the other. */
-export function EditRow({ dump, size, date, save }: { dump: Dump; size: number; date: React.ReactNode; save: string }) {
+const clip = (dump: Dump) => (files: File[]) => void attach(dump, files);
+
+/** The photos of the dump being edited, each with its way out, and room for more. */
+export function EditPhotos({ dump }: { dump: Dump }) {
+  const busy = useApp((s) => s.adding === dump.id);
+  const { photos } = dump;
+  if (!photos.length) return null;
+  return (
+    <div className="strip">
+      {photos.map((photo, k) => (
+        <span key={photo.path}>
+          <Pic path={photo.path} alt={`Photo ${k + 1} of ${photos.length}`} />
+          <button
+            type="button"
+            className="takeOff"
+            aria-label={`Delete photo ${k + 1}`}
+            title="Delete this photo"
+            onClick={() => askDeletePhoto(dump, photo)}
+          >
+            <Icon name="x" size={14} />
+          </button>
+        </span>
+      ))}
+      {photos.length < MAX_PHOTOS ? (
+        <ClipKey label="Put photos in this dump" className="stripAdd clipKey" size={20} busy={busy} pick={clip(dump)}>
+          {photos.length} of {MAX_PHOTOS}
+        </ClipKey>
+      ) : null}
+    </div>
+  );
+}
+
+/** Folder, date and photos on one side, stop and save on the other. */
+export function EditRow({ dump, size, save }: { dump: Dump; size: number; save: string }) {
   const folder = useApp((s) => folderName(s.folders, dump.folderId));
+  const busy = useApp((s) => s.adding === dump.id);
   return (
     <>
       <span className="keys">
@@ -57,7 +107,10 @@ export function EditRow({ dump, size, date, save }: { dump: Dump; size: number; 
           className="folderKey"
           onClick={() => setState({ sheet: "folder", filing: dump.id })}
         />
-        {date}
+        <DateKey size={size} />
+        {dump.photos.length ? null : (
+          <ClipKey label="Put photos in this dump" size={size} busy={busy} pick={clip(dump)} />
+        )}
       </span>
       <span className="keys">
         <Key label="Stop editing" icon="x" size={size} onClick={stopEdit} />
@@ -69,14 +122,16 @@ export function EditRow({ dump, size, date, save }: { dump: Dump; size: number; 
   );
 }
 
-/** Heart, pencil and folder together; the bin alone on the far side. */
+/** Heart, pencil, photos and folder together; the bin alone on the far side. */
 export function ReadRow({ dump, heart, size }: { dump: Dump; heart: number; size: number }) {
   const folder = useApp((s) => folderName(s.folders, dump.folderId));
+  const busy = useApp((s) => s.adding === dump.id);
   return (
     <>
       <span className="keys">
         <Heart dump={dump} size={heart} />
         <Key label="Edit this dump" icon="pen" size={size} className="editKey" onClick={() => startEdit(dump)} />
+        <ClipKey label="Put photos in this dump" size={size} busy={busy} pick={clip(dump)} />
         {folder ? (
           <Key
             label={fileLabel(folder)}

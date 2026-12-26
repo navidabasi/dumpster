@@ -13,6 +13,7 @@ import {
   type UserCredential,
 } from "firebase/auth";
 import {
+  arrayUnion,
   clearIndexedDbPersistence,
   collection,
   doc,
@@ -39,7 +40,7 @@ import type { Backend, Entered } from "./backend";
 import { firebaseOptions } from "./config";
 import { Trouble, type TroubleCode } from "./errors";
 import { askFiles } from "./files";
-import { type Account, type Dump, extensionFor, type Folder, MAX_NAME, type Photo } from "./types";
+import { type Account, type Dump, extensionFor, type Folder, MAX_NAME, type Photo, type PhotoFile } from "./types";
 
 const CODES: Record<string, TroubleCode> = {
   "auth/invalid-credential": "wrong-password",
@@ -226,6 +227,30 @@ export async function firebaseBackend(): Promise<Backend> {
     );
   }
 
+  /** Sends photos ahead of the dump they belong to. If one fails, none stay behind. */
+  async function upload(uid: string, id: string, photos: PhotoFile[]) {
+    const saved = photos.map(({ type, size }, k): Photo => ({
+      path: `users/${uid}/dumps/${id}/${k}-${newId()}.${extensionFor(type)}`,
+      type,
+      size,
+    }));
+    const paths = saved.map((photo) => photo.path);
+    if (paths.length && !navigator.onLine) throw new Trouble("offline");
+    toSweep(uid, paths);
+    paths.forEach((path) => busy.add(path));
+    const undo = async () => {
+      paths.forEach((path) => busy.delete(path));
+      await removeFiles(uid, paths);
+    };
+    const uploads = await Promise.allSettled(photos.map((photo, k) => file("PUT", paths[k], photo.blob)));
+    const failure = uploads.find((result) => result.status === "rejected");
+    if (failure) {
+      await undo();
+      throw failure.reason;
+    }
+    return { saved, undo };
+  }
+
   const inUse = (path: string): boolean => photosInUse.has(path) || path === avatarInUse;
 
   async function sweep(uid: string): Promise<void> {
@@ -395,25 +420,7 @@ export async function firebaseBackend(): Promise<Backend> {
         if (earlier?.exists()) return;
       }
 
-      const names = dump.photos.map((photo, k) => `${k}-${newId()}.${extensionFor(photo.type)}`);
-      const paths = names.map((name) => `users/${uid}/dumps/${dump.id}/${name}`);
-      if (paths.length && !navigator.onLine) throw new Trouble("offline");
-      toSweep(uid, paths);
-      paths.forEach((path) => busy.add(path));
-      const undo = async () => {
-        paths.forEach((path) => busy.delete(path));
-        await removeFiles(uid, paths);
-      };
-
-      const uploads = await Promise.allSettled(
-        dump.photos.map((photo, k) => file("PUT", paths[k], photo.blob)),
-      );
-      const failure = uploads.find((result) => result.status === "rejected");
-      if (failure) {
-        await undo();
-        throw failure.reason;
-      }
-
+      const { saved, undo } = await upload(uid, dump.id, dump.photos);
       let safe = false;
       const answer = attempt(
         setDoc(target, {
@@ -421,7 +428,7 @@ export async function firebaseBackend(): Promise<Backend> {
           date: dump.date,
           fav: dump.fav,
           folderId: dump.folderId,
-          photos: dump.photos.map((photo, k) => ({ path: paths[k], type: photo.type, size: photo.size })),
+          photos: saved,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         }),
@@ -439,6 +446,17 @@ export async function firebaseBackend(): Promise<Backend> {
       toSweep(uid, paths);
       await inBatches(dumps, (batch, dump) => batch.delete(dumpDoc(uid, dump.id)));
       await removeFiles(uid, paths);
+    },
+    async addPhotos(uid, id, photos) {
+      const { saved, undo } = await upload(uid, id, photos);
+      // they are already here, so showing them needs no download
+      saved.forEach(({ path }, k) => urls.set(path, Promise.resolve(URL.createObjectURL(photos[k].blob))));
+      const answer = attempt(
+        updateDoc(dumpDoc(uid, id), { photos: arrayUnion(...saved), updatedAt: serverTimestamp() }),
+      );
+      answer.catch(() => void undo());
+      // the connection may drop in between; the change is kept here and sent later
+      await Promise.race([answer, pause(8000)]);
     },
     async deletePhoto(uid, dump, photo) {
       toSweep(uid, [photo.path]);

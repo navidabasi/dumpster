@@ -4,7 +4,7 @@ import { nameFrom } from "@/lib/text";
 import type { Backend, Entered, Watcher } from "./backend";
 import { Trouble } from "./errors";
 import { done, finished, openDb } from "./idb";
-import { extensionFor, type Account, type Dump, type Folder, type Profile } from "./types";
+import { extensionFor, type Account, type Dump, type Folder, type Photo, type PhotoFile, type Profile } from "./types";
 
 // Local mode: everything stays in this browser, and signing in is only pretend.
 // It is for working on the app and testing it without a Firebase project.
@@ -88,6 +88,13 @@ export async function localBackend(): Promise<Backend> {
     return { account, isNew };
   }
 
+  const savedAs = (uid: string, id: string, photos: PhotoFile[]): Photo[] =>
+    photos.map((photo, k) => ({
+      path: `users/${uid}/dumps/${id}/${k}-${photo.id}.${extensionFor(photo.type)}`,
+      type: photo.type,
+      size: photo.size,
+    }));
+
   const uidFor = (email: string): string => `local-${email.trim().toLowerCase()}`;
   const findUser = (uid: string): Promise<User | undefined> => done(read("users").get(uid));
 
@@ -148,11 +155,7 @@ export async function localBackend(): Promise<Backend> {
 
     newId,
     async addDump(uid, { photos, ...dump }) {
-      const saved = photos.map((photo, k) => ({
-        path: `users/${uid}/dumps/${dump.id}/${k}-${photo.id}.${extensionFor(photo.type)}`,
-        type: photo.type,
-        size: photo.size,
-      }));
+      const saved = savedAs(uid, dump.id, photos);
       const earlier = await done<Dump | undefined>(read("dumps").get(dump.id));
       await write(["dumps", "files"], (at) => {
         photos.forEach((photo, k) => at("files").put(photo.blob, saved[k].path));
@@ -167,6 +170,11 @@ export async function localBackend(): Promise<Backend> {
           for (const photo of dump.photos) forgetFile(at("files"), photo.path);
         }
       }),
+    async addPhotos(uid, id, photos) {
+      const saved = savedAs(uid, id, photos);
+      await write(["files"], (at) => photos.forEach((photo, k) => at("files").put(photo.blob, saved[k].path)));
+      await change<Dump>("dumps", id, (dump) => ({ ...dump, photos: [...dump.photos, ...saved] }));
+    },
     async deletePhoto(_uid, { id }, { path }) {
       await change<Dump>("dumps", id, (dump) => ({
         ...dump,

@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
-import type { Account, Dump, Folder, PhotoFile, Profile } from "@/data/types";
+import type { Account, Dump, Folder, Photo, PhotoFile, Profile } from "@/data/types";
 import { isoDay } from "@/lib/dates";
+import type { IconName } from "@/lib/icons";
 import { DEFAULT_THEME, type ThemeName } from "@/lib/themes";
 
 export type View = "write" | "timeline" | "month";
-export type Dialog = "search" | "profile" | "folder" | "confirm";
-/** "looks" is the card with the themes. */
-export type Sheet = Dialog | "looks";
+/** What the card at the bottom edge holds. "looks" is choosing a theme; "hint" is the menu, showing someone new where the themes are. */
+export type Sheet = "menu" | "hint" | "looks" | "search" | "profile" | "folder" | "confirm";
 
 /** A question before something is thrown away. */
 export type Ask = {
@@ -14,6 +14,13 @@ export type Ask = {
   body: string;
   label: string;
   yes: () => void;
+  /** The way out. "keep it" when nothing is said. */
+  no?: string;
+  /** On the button that does it. A bin when nothing is said. */
+  icon?: IconName;
+  /** What it is about, shown in the card. */
+  dump?: Dump;
+  photo?: Photo;
   /** Where to go back to when they keep it. */
   back?: Sheet;
 };
@@ -38,8 +45,8 @@ export type State = {
 
   sheet: Sheet | null;
   ask: Ask | null;
-  /** "hint" is the menu, opened to show someone new where the themes are. */
-  pop: "menu" | "hint" | "month" | "year" | null;
+  /** The calendar's own little pickers. */
+  pop: "month" | "year" | null;
   /** The year the month picker is on. */
   pickY: number;
   query: string;
@@ -77,6 +84,8 @@ export type State = {
   edit: string | null;
   editText: string;
   editDate: string;
+  /** The saved dump that photos are on their way to. */
+  adding: string | null;
 
   /** What the folder dialog is choosing for: the draft, a dump id, or nothing. */
   filing: string | null;
@@ -130,6 +139,7 @@ const initial: State = {
   edit: null,
   editText: "",
   editDate: "",
+  adding: null,
   filing: null,
   ym: [now.getFullYear(), now.getMonth()],
   pickDay: isoDay(now),

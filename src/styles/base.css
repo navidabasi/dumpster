@@ -71,9 +71,6 @@ body {
 .dz .sb {
   animation: dzin2 0.55s cubic-bezier(0.22, 1, 0.3, 1);
 }
-.dz .sheet {
-  animation: dzsheet 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
-}
 .dz .drop {
   animation: dzdrop 0.7s cubic-bezier(0.5, 0, 0.8, 0.6);
 }
@@ -97,14 +94,6 @@ body {
     transform: none;
   }
 }
-@keyframes dzsheet {
-  from {
-    transform: translateY(24px) scale(0.96);
-  }
-  to {
-    transform: none;
-  }
-}
 @keyframes dzdrop {
   0% {
     transform: translateY(-420px);
@@ -121,16 +110,6 @@ body {
 }
 .dz .pill:hover {
   transform: translateY(-2px);
-}
-.dz .dateB {
-  height: 44px;
-  box-sizing: border-box;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 12px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  font-size: 15px;
-  font-weight: 600;
 }
 .dz .jel {
   display: none;

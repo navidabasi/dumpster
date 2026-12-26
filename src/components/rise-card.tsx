@@ -12,30 +12,36 @@ type Point = { y: number; t: number };
 /** Past its place the card follows less and less, so the edge feels soft. */
 const stretch = (y: number, height: number): number => (y * height * 0.55) / (height - 0.55 * y);
 
+/** `list` is what scrolls under the finger, if anything does. */
+type Drag = { x: number; y: number; grab: number | null; trail: Point[]; list: Element | null };
+
 /**
  * A card that rises from the bottom edge and sinks back into it. It can be dragged down to close,
  * and caught while it is still moving: the spring always starts from where the card is and how fast.
+ * When what it holds changes, its top edge glides to the new height.
  */
 export function RiseCard({
-  open,
+  holds,
   close,
+  gone,
   label,
-  menu = false,
   children,
 }: {
-  open: boolean;
+  /** What is in it; null when it is closed. */
+  holds: string | null;
   close: () => void;
+  /** It is out of sight. */
+  gone: () => void;
   label: string;
-  /** The app's menu; anything else is a dialog. */
-  menu?: boolean;
   children: ReactNode;
 }) {
+  const open = holds !== null;
   const room = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLDivElement>(null);
-  const card = useDialog<HTMLElement>(open);
+  const card = useDialog<HTMLElement>(open, holds);
   /** How far the card is below its place, and how fast it goes, in pixels and seconds. */
-  const now = useRef({ y: 0, speed: 0, frame: 0 });
-  const drag = useRef<{ x: number; y: number; grab: number | null; trail: Point[] } | null>(null);
+  const now = useRef({ y: 0, speed: 0, frame: 0, height: 0 });
+  const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
 
   /** From its place to out of sight, shadow included. */
@@ -54,7 +60,12 @@ export function RiseCard({
     const rest = () => {
       at.speed = 0;
       place(goal);
-      if (!up) room.current!.style.visibility = "";
+      if (up) return;
+      room.current!.style.visibility = "";
+      // Waits in its place, unseen. Opening moves the focus first and the card after, because an iPhone
+      // scrolls the page to wherever a text box was when its keyboard came up.
+      card.current!.style.transform = "";
+      gone();
     };
     if (calm()) return rest();
     let before: number | null = null;
@@ -79,12 +90,13 @@ export function RiseCard({
     if (!open && hidden) return;
     if (hidden) {
       style.visibility = "visible";
+      now.current.height = card.current!.offsetHeight;
       place(depth());
     }
     spring(open);
     // the helpers only touch refs, so they never go stale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, holds]);
   useLayoutEffect(() => {
     const at = now.current;
     const node = card.current!;
@@ -93,16 +105,33 @@ export function RiseCard({
       if (drag.current && drag.current.grab !== null && event.cancelable) event.preventDefault();
     };
     node.addEventListener("touchmove", claim, { passive: false });
+    const grown = new ResizeObserver(() => {
+      const by = node.offsetHeight - at.height;
+      at.height += by;
+      if (!by || !room.current!.classList.contains("open")) return;
+      place(at.y + by);
+      if (!drag.current || drag.current.grab === null) spring(true);
+    });
+    grown.observe(node);
     return () => {
+      grown.disconnect();
       node.removeEventListener("touchmove", claim);
       cancelAnimationFrame(at.frame);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card]);
 
   function onPointerDown(event: PointerEvent): void {
     dragged.current = false;
+    const on = event.target as Element;
+    const near = on.closest("[data-list]");
+    const list = near && near.scrollHeight > near.clientHeight ? near : null;
+    // a mouse selects words in a box and pulls the bar of a list
+    const own = on.closest("input") || (list && event.pointerType === "mouse");
     drag.current =
-      event.isPrimary && !event.button ? { x: event.clientX, y: event.clientY, grab: null, trail: [] } : null;
+      event.isPrimary && !event.button && !own
+        ? { x: event.clientX, y: event.clientY, grab: null, trail: [], list }
+        : null;
   }
 
   function onPointerMove(event: PointerEvent<HTMLElement>): void {
@@ -111,8 +140,10 @@ export function RiseCard({
     if (hold.grab === null) {
       const [x, y] = [Math.abs(event.clientX - hold.x), Math.abs(event.clientY - hold.y)];
       if (Math.max(x, y) < DRAG) return;
-      if (x > y) {
-        drag.current = null; // sideways scrolls the row of pictures
+      const { list } = hold;
+      const scrolls = list && (event.clientY < hold.y || list.scrollTop > 0);
+      if (x > y || scrolls) {
+        drag.current = null; // sideways goes through the faces, and a list scrolls until it is at its top
         return;
       }
       cancelAnimationFrame(now.current.frame);
@@ -139,16 +170,15 @@ export function RiseCard({
     else spring(true);
   }
 
-  const Card = menu ? "nav" : "section";
   return (
-    <div ref={room} className={`rise${menu ? " riseMenu" : ""}${open ? " open" : ""}`} inert={!open} data-pop="1">
+    <div ref={room} className={open ? "rise open" : "rise"} inert={!open}>
       <div ref={shade} className="riseShade" onClick={close} />
-      <Card
+      <section
         ref={card}
         tabIndex={-1}
         className="riseIn"
-        role={menu ? undefined : "dialog"}
-        aria-modal={menu ? undefined : true}
+        role="dialog"
+        aria-modal="true"
         aria-label={label}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -160,9 +190,13 @@ export function RiseCard({
           dragged.current = false;
         }}
       >
+        {/* the landfill's card is a layer of soil; hidden everywhere else */}
+        <svg className="riseSoil" viewBox="0 0 390 22" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 22V13C34 3 66 5 104 10s70 9 112 3 74-12 110-7 48 8 64 4v12z" />
+        </svg>
         <span className="riseGrip" aria-hidden="true" />
         {children}
-      </Card>
+      </section>
     </div>
   );
 }
