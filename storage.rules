@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Photos and faces. Only their owner can fetch, add or delete them; nobody can list or replace them.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isImage(megabytes) {
+      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && request.resource.size > 0
+        && request.resource.size <= megabytes * 1024 * 1024;
+    }
+
+    match /users/{uid}/dumps/{dumpId}/{file} {
+      allow get, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isImage(8);
+    }
+
+    match /users/{uid}/avatar/{file} {
+      allow get, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isImage(5);
+    }
+  }
+}

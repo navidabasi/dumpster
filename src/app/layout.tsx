@@ -1,11 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import "./globals.css";
+import { THEME_SCRIPT } from "@/lib/theme-storage";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/gabarito";
+// The order matters: later files adjust earlier ones.
+import "@/styles/base.css";
+import "@/styles/shared.css";
+import "@/styles/light.css";
+import "@/styles/light-tuning.css";
+import "@/styles/glow.css";
+import "@/styles/app.css";
 
 const priestacy = localFont({
-  src: "../../public/fonts/Priestacy.otf",
-  variable: "--font-priestacy",
+  src: "./fonts/Priestacy.otf",
+  variable: "--script",
   display: "swap",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -18,20 +29,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#221f2b",
+  themeColor: "#0f0a10",
   viewportFit: "cover",
-  maximumScale: 1,
-  userScalable: false,
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={priestacy.variable}>{children}</body>
+    // the script below may change <html> before React arrives
+    <html lang="en" className={priestacy.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

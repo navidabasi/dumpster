@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dumpster",
+  "compatibility_date": "2026-12-01",
+  // There is no server code: `npm run build` writes plain files to ./out and Cloudflare serves them.
+  "assets": {
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

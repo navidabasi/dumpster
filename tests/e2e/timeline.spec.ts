@@ -1,0 +1,230 @@
+import { expect, picture, test } from "./app";
+
+test("like, edit with a new date, and it stays that way", async ({ app, page }) => {
+  await app.withDumps("newest", "slept until eleven", "oldest");
+  await app.menu("timeline");
+  await expect(app.lit).toContainText("newest");
+  await app.lit.getByRole("button", { name: "Add to favorites" }).click();
+  await expect(app.lit.getByRole("button", { name: "Remove from favorites" })).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+  await expect(app.lit).toContainText("slept until eleven");
+  await app.lit.getByRole("button", { name: "Edit this dump" }).click();
+  await app.lit.getByLabel("Edit this dump").fill("slept until noon");
+  await app.lit.getByLabel("Date of this dump").fill("2025-03-09");
+  await app.lit.getByRole("button", { name: "dump it." }).click();
+  await expect(page.getByText("Mar 9, 2025")).toBeVisible();
+  await expect(app.lit).toContainText("slept until noon");
+
+  await app.lit.getByRole("button", { name: "Edit this dump" }).click();
+  await app.lit.getByLabel("Edit this dump").fill("never mind");
+  await page.keyboard.press("Escape");
+  await expect(app.lit).toContainText("slept until noon");
+
+  const { dumps } = await app.stored();
+  expect(dumps.find((dump) => dump.id === "d1")).toMatchObject({ body: "slept until noon", date: "2025-03-09" });
+  expect(dumps.find((dump) => dump.id === "d0")).toMatchObject({ fav: true });
+});
+
+test("folders: make one, file a dump, filter by it, delete it and keep the dump", async ({ app, page }) => {
+  await app.withDumps("home thing", "walk thing");
+  await app.menu("timeline");
+  await expect(app.lit).toContainText("home thing");
+  await expect(app.lit.locator(".named")).toHaveCount(0);
+  await app.lit.getByRole("button", { name: "Edit this dump" }).click();
+  await app.lit.getByRole("button", { name: "Put it in a folder" }).click();
+  await page.getByLabel("New folder name").fill("home");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(app.lit.locator(".named")).toHaveText("home");
+
+  await app.filters.getByRole("button", { name: /^home/ }).click();
+  await expect(page.locator(".timelineCard")).toHaveCount(1);
+  await expect(app.lit).toContainText("home thing");
+  await app.filters.getByRole("button", { name: "Delete this folder" }).click();
+  await expect(app.sheet).toContainText("the dumps inside stay in your timeline.");
+  await app.sheet.getByRole("button", { name: "delete folder" }).click();
+  await expect(page.locator(".timelineCard")).toHaveCount(2);
+  const { dumps, folders } = await app.stored();
+  expect(folders).toEqual([]);
+  expect(dumps.map((dump) => dump.folderId)).toEqual([null, null]);
+});
+
+test("favorites filter shows only hearts, and says so when there are none", async ({ app, page }) => {
+  await app.withDumps("plain", "loved");
+  await app.menu("favorites");
+  await expect(page.getByText("no favorites yet. tap the heart on any dump.")).toBeVisible();
+  await page.locator(".emptyState").click();
+  await expect(app.lit).toContainText("plain");
+  await page.keyboard.press("l");
+  await app.menu("favorites");
+  await expect(page.locator(".timelineCard")).toHaveCount(1);
+  await expect(app.lit).toContainText("plain");
+});
+
+test("deleting asks first, and takes the photos along", async ({ app, page }) => {
+  await app.withDumps("keep me");
+  await app.box.fill("throw me away");
+  await page.getByLabel("Add photos").setInputFiles([picture("one.png")]);
+  await app.dumpButton.click();
+  await expect(app.lit).toContainText("throw me away");
+  expect((await app.stored()).files).toHaveLength(1);
+
+  await app.lit.getByRole("button", { name: "Delete this dump" }).click();
+  await expect(app.sheet).toContainText("delete this dump?");
+  await app.sheet.getByRole("button", { name: "Keep it" }).click();
+  await expect(app.lit).toContainText("throw me away");
+  await app.lit.getByRole("button", { name: "Delete this dump" }).click();
+  await app.sheet.getByRole("button", { name: "delete", exact: true }).click();
+  await expect(page.locator(".timelineCard")).toHaveCount(1);
+  await expect(app.lit).toContainText("keep me");
+  await expect.poll(async () => (await app.stored()).files).toEqual([]);
+});
+
+test("the photo viewer opens, steps, likes, saves, deletes and closes", async ({ app, page }) => {
+  await app.withDumps("no photos");
+  await app.box.fill("two photos");
+  await page.getByLabel("Add photos").setInputFiles([picture("one.png"), picture("two.png")]);
+  await app.dumpButton.click();
+  await app.lit.getByRole("button", { name: "Open photo 1 of 2" }).click();
+  const viewer = page.getByRole("dialog", { name: "Photos in this dump" });
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".vsr")).toHaveText("2 of 2");
+  await page.locator(".vlike").click();
+  await expect(page.locator(".vlike")).toHaveAttribute("aria-pressed", "true");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Save this photo" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^dump-\d{4}-\d\d-\d\d-2\.png$/);
+  await page.getByRole("button", { name: "Delete this photo" }).click();
+  await page
+    .getByRole("dialog", { name: "delete this photo?" })
+    .getByRole("button", { name: "delete", exact: true })
+    .click();
+  await expect(page.locator(".vsr")).toHaveText("1 of 1");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  expect((await app.stored()).files).toHaveLength(1);
+});
+
+test("search opens with the keyboard, finds words and goes there", async ({ app, page }) => {
+  await app.withDumps("frost on the car", "the canal at dusk", "lightbulbs and oats");
+  await page.keyboard.press("Control+k");
+  const field = app.sheet.getByLabel("Search dumps");
+  await expect(field).toBeFocused();
+  await app.sheet.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
+  const top = (await field.boundingBox())?.y;
+  await field.fill("CANAL");
+  await expect(app.sheet.locator(".searchResultItem")).toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect((await field.boundingBox())?.y).toBe(top);
+  await field.fill("zebra");
+  await expect(app.sheet).toContainText("no dump has those words.");
+  await field.fill("canal");
+  await app.sheet.locator(".searchResultItem").click();
+  await expect(app.sheet).toHaveCount(0);
+  await expect(app.lit).toContainText("the canal at dusk");
+});
+
+test("the calendar changes months, selects several and deletes them", async ({ app, page }) => {
+  const year = new Date().getFullYear();
+  await app.withDumps(
+    "now",
+    ["june one", `${year - 1}-06-03`],
+    ["june two", `${year - 1}-06-20`],
+    ["june three", `${year - 1}-06-21`],
+  );
+  await app.menu("calendar");
+  const calendar = page.locator(".overlay");
+  await calendar.locator(".yearText").click();
+  await calendar.locator(".pickerItem", { hasText: String(year - 1) }).click();
+  await calendar.locator(".monthText").click();
+  await calendar.getByRole("button", { name: "Jun", exact: true }).click();
+  await expect(calendar.locator(".monthText")).toHaveText("June");
+  await expect(calendar).toContainText("3 dumps");
+  await expect(calendar.getByRole("button", { name: "Previous month" })).toBeDisabled();
+
+  await calendar.getByRole("button", { name: "Select dumps" }).click();
+  await calendar.getByRole("button", { name: "Select jun 3" }).click();
+  await calendar.getByRole("button", { name: "Select jun 20" }).click();
+  await expect(calendar).toContainText("2 selected");
+  await calendar.getByRole("button", { name: "Delete the selected dumps" }).click();
+  await app.sheet.getByRole("button", { name: "delete them" }).click();
+  await expect(calendar).toContainText("1 dump");
+  expect((await app.stored()).dumps.map((dump) => dump.body).sort()).toEqual(["june three", "now"]);
+
+  await calendar.getByRole("button", { name: "Open jun 21" }).click();
+  await expect(app.lit).toContainText("june three");
+});
+
+test("a long timeline only draws what is near", async ({ app, page }) => {
+  await app.withDumps(...Array.from({ length: 400 }, (_, k) => `dump number ${k}`));
+  await app.menu("timeline");
+  await expect(app.lit).toContainText("dump number 0");
+  await expect(page.locator("[data-secn]")).toHaveCount(401);
+  expect(await page.locator(".timelineCard").count()).toBeLessThan(20);
+  await page.keyboard.press("Control+k");
+  await app.sheet.getByLabel("Search dumps").fill("number 333");
+  await app.sheet.locator(".searchResultItem").first().click();
+  await expect(app.lit).toContainText("dump number 333", { timeout: 20_000 });
+  expect(await page.locator(".timelineCard").count()).toBeLessThan(20);
+  await page.keyboard.press("ArrowUp");
+  await expect(app.lit).toContainText("dump number 332");
+});
+
+test("signing out clears the screen and this browser, but asks if something is unsaved", async ({ app, page }) => {
+  await app.withDumps("private thing");
+  await app.box.fill("half a thought");
+  await page.getByLabel("Add photos").setInputFiles([picture("one.png")]);
+  await app.menu("sign out");
+  await expect(app.sheet).toContainText("signing out clears it.");
+  await app.sheet.getByRole("button", { name: "Keep it" }).click();
+  await expect(app.box).toHaveValue("half a thought");
+  await app.menu("sign out");
+  await app.sheet.getByRole("button", { name: "sign out anyway" }).click();
+
+  await expect(page.locator(".topBar").getByRole("button", { name: "sign up" })).toBeVisible();
+  await expect(app.box).toHaveValue("");
+  await expect(page.getByText("private thing")).toHaveCount(0);
+  const left = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open("dumpster-draft");
+      request.onsuccess = () => resolve(request.result);
+    });
+    const photos = await new Promise((resolve) => {
+      const request = db.transaction("photos").objectStore("photos").count();
+      request.onsuccess = () => resolve(request.result);
+    });
+    db.close();
+    return { photos, keys: Object.keys(localStorage).filter((key) => key !== "dumpster:theme") };
+  });
+  expect(left).toEqual({ photos: 0, keys: [] });
+  await page.reload();
+  await expect(page.getByText("your timeline is empty")).toBeAttached();
+});
+
+test("the profile keeps a name and a face", async ({ app, page }) => {
+  await app.withDumps("hello");
+  await app.menu("profile");
+  await app.sheet.getByLabel("name").fill("mia f.");
+  await app.sheet.getByLabel("Change your photo").setInputFiles(picture("me.png"));
+  await app.sheet.getByRole("button", { name: "save" }).click();
+  await expect(page.locator(".accountIdentity")).toHaveText("mia f.");
+  await page.reload();
+  await expect(page.locator(".accountIdentity")).toHaveText("mia f.");
+  await expect(page.locator(".accountAvatar img")).toBeVisible();
+  await app.menu("profile");
+  await app.sheet.getByRole("button", { name: "Remove your photo" }).click();
+  await app.sheet.getByRole("button", { name: "save" }).click();
+  await expect(page.locator(".accountAvatar img")).toHaveCount(0);
+  expect((await app.stored()).files).toEqual([]);
+});
+
+test("quick arrow keys each count, even while the page is still moving", async ({ app, page }) => {
+  await app.withDumps(...Array.from({ length: 12 }, (_, k) => `dump number ${k}.`));
+  await expect(page.getByText("dump number 0.")).toBeAttached();
+  for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowDown");
+  await expect(app.lit).toContainText("dump number 4.");
+  for (let k = 0; k < 3; k++) await page.keyboard.press("ArrowUp");
+  await expect(app.lit).toContainText("dump number 1.");
+});

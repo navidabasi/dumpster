@@ -1,80 +1,114 @@
 # dumpster.
 
-A minimal journaling web app with a lava-lamp gradient background where people can dump thoughts and attach photo stacks.
-Try a live demo at: https://dumpster-alpha.vercel.app/
-## What v1 Includes
+A journal for dumping thoughts and photos, one light on the page at a time. Eight themes, folders,
+favorites, a calendar and search. Visitors can write before they have an account; the first dump
+saves itself once they sign up.
 
-- Centered composer with `dump it.` call-to-action
-- Moving gradient light background with subtle texture
-- Auth-gated save flow (Google OAuth + Email/password)
-- Photo attachments (max 5, JPG/PNG/WEBP up to 8MB each)
-- Flip-to-front photo stack with remove action before saving
-- Snap-scroll timeline (one card per viewport)
-- Entry CRUD (create, edit, delete)
-- Connected timeline card style with left white connector line
-- Default folder bootstrapping (`landfill`)
-- Future-ready database placeholders for voice memos and sketches
-- Burger menu with disabled placeholders for Calendar/Monthly/Yearly views
+Built with Next.js 16 and React 19 as a **static site**: everything runs in the browser. Accounts,
+dumps and photos live in Firebase. The site is served by Cloudflare.
 
-## Tech Stack
+## Run it on your computer
 
-- [Next.js](https://nextjs.org/) App Router + TypeScript
-- [Supabase](https://supabase.com/) Auth, Postgres, and Storage
-- Ready for deployment on [Vercel](https://vercel.com/)
-
-## Local Setup
-
-1. Install dependencies:
+You need Node 24 (22.19 or newer also works, with a few warnings from Firebase's packages).
 
 ```bash
 npm install
-```
-
-2. Create a Supabase project (free tier).
-
-3. Run the SQL migration in Supabase SQL Editor:
-
-- Open [supabase/migrations/202604110101_dumpster_v1.sql](./supabase/migrations/202604110101_dumpster_v1.sql)
-- Run the full script once
-
-This creates all tables, RLS policies, and the `entry-photos` storage bucket.
-
-4. Configure Auth providers in Supabase:
-
-- Enable `Google` provider
-- Enable `Email` provider (email/password)
-- Add redirect URLs for local and production domains
-
-5. Configure environment variables:
-
-```bash
-cp .env.example .env.local
-```
-
-Fill `.env.local`:
-
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-
-6. Start dev server:
-
-```bash
 npm run dev
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Open http://localhost:3000. Without Firebase keys it starts in **local mode**: dumps stay in your
+browser and signing in is only pretend. Good for working on the app, not for real use.
 
-## Deploy to Vercel
+To work against your real Firebase project, copy `.env.example` to `.env.local` and fill it in.
 
-1. Push this project to GitHub.
-2. Import the repo in Vercel.
-3. Add these environment variables in Vercel project settings:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-4. Deploy.
+## Set up Firebase
 
-## Notes
+1. Make a project at https://console.firebase.google.com and add a **web app** to it. The config it
+   shows you is what goes into `.env.local`.
+2. **Authentication > Sign-in method**: switch on **Google** and **Email/Password**.
+3. **Authentication > Settings > Authorized domains**: add every address the site will have. A
+   domain that is missing here makes Google sign-in fail.
+4. **Firestore Database**: create it (production mode, a location near you; it can't be changed later).
+5. **Storage**: get started. This needs the pay-as-you-go **Blaze** plan. It keeps a no-cost
+   allowance, but asks for a card, so set a budget alert.
+6. Put the rules in place. Without this step nothing can be saved:
 
-- Guest users can type, but saving requires account signup/login.
-- Photo and sketch controls are account-gated in UI.
-- Sketching and voice memo tables are prepared in schema, but UI is intentionally not enabled in v1.
+   ```bash
+   npx firebase-tools login
+   npx firebase-tools use --add
+   npx firebase-tools deploy --only firestore,storage
+   ```
+
+The keys in `.env.local` are public by design and end up in the page. What keeps dumps private are
+`firestore.rules` and `storage.rules`. **Never** put a service account key in this folder.
+
+If something in Firebase isn't right, the page says something short and the browser console shows
+the real reason, on a line starting with `dumpster:`.
+
+## Put it on Cloudflare
+
+The keys are copied into the site **when it is built**. If you change one, build and deploy again.
+
+**From your computer:** with `.env.local` filled in,
+
+```bash
+npx wrangler login
+npm run deploy
+```
+
+**From GitHub:** in Cloudflare, go to Workers & Pages, create an application and import the repository.
+
+| Setting         | Value                                                         |
+| --------------- | ------------------------------------------------------------- |
+| Build command   | `npm run build`                                               |
+| Deploy command  | `npx wrangler deploy`                                         |
+| Build variables | the five `NEXT_PUBLIC_FIREBASE_...` names from `.env.example` |
+
+They must be **build** variables. Ones set only for the running Worker arrive too late, and the site
+will say "this app isn't connected yet".
+
+**Your own domain:** add it to the Worker under Settings > Domains & Routes, then add the same domain
+to Firebase's authorized domains (step 3 above). Do that for the `workers.dev` address too if you use it.
+
+`public/_headers` holds the caching and security headers. The Content-Security-Policy in it lists
+every outside address the page may talk to, so a new service has to be added there first.
+
+There is no server code. If you ever need some (server rendering, API routes, server actions), take
+`output: "export"` out of `next.config.ts` and use an adapter; Cloudflare recommends
+[vinext](https://github.com/cloudflare/vinext) for Next.js apps.
+
+## Bring over the old data
+
+`scripts/migrate-from-supabase.mjs` copies people, folders, dumps, photos and profile pictures from
+the old Supabase project. The top of the file explains how to run it. It only counts until you add
+`--write`, changes nothing in Supabase, and can be run again if it stops halfway.
+
+**It has only been tried on made-up data.** Look at the dry run first, then try it with
+`--only=your@email`. Things to know:
+
+- Old passwords can't be copied. People who had one use "forgot your password?" once. People who used
+  Google sign in with Google as before.
+- The old app put everything into a default folder. There is none now, so those dumps are in no folder.
+- The service keys it needs open everything. Keep them out of this folder and delete them afterwards.
+
+`supabase/` describes the old database. Keep it until the data has moved, then delete it.
+
+## Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test              # real browser, against the built site in local mode (first: npx playwright install chromium)
+npm run test:migrate  # the copy script, against stand-ins for Supabase and Firebase
+npm run test:rules    # the security rules, in Firebase's emulators (needs Java 21 and Node 24)
+```
+
+## Where things are
+
+| Folder           | What                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `src/components` | what you see: `light/` is the default theme and its variants, `glow/` the other four   |
+| `src/state`      | what happens: one small store, and the actions that change it                          |
+| `src/data`       | where it is kept: `backend.ts` is the contract, `firebase.ts` and `local.ts` fulfil it |
+| `src/lib`        | themes, dates, icons, and `stage.js`, the engine that moves the light, wax and soil    |
+| `src/styles`     | the design's CSS, in the order it applies; see `src/app/layout.tsx`                    |

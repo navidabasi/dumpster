@@ -1,0 +1,56 @@
+import { type ChangeEvent, useEffect, useState } from "react";
+import { type AvatarChange, IMAGE_TYPES, MAX_AVATAR_BYTES } from "@/data/types";
+import { saveProfile } from "@/state/account";
+import { closeSheet } from "@/state/nav";
+import { usePhotoUrl } from "@/state/photos";
+import { displayName, useApp } from "@/state/store";
+
+/** The profile form: nothing is changed until they save. */
+export function useProfile() {
+  const saved = useApp(displayName);
+  const email = useApp((s) => s.account?.email ?? "");
+  const savedPhoto = usePhotoUrl(useApp((s) => s.profile?.avatarPath ?? null));
+  const [name, setName] = useState(saved);
+  const [avatar, setAvatar] = useState<AvatarChange>({ kind: "keep" });
+  const [preview, setPreview] = useState<string | null>(null);
+  const [trouble, setTrouble] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  const photo = avatar.kind === "keep" ? savedPhoto : avatar.kind === "set" ? (preview ?? undefined) : undefined;
+
+  return {
+    name,
+    setName,
+    email,
+    photo,
+    trouble,
+    busy,
+    pick(event: ChangeEvent<HTMLInputElement>) {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_AVATAR_BYTES) {
+        setTrouble("photos can be JPG, PNG or WEBP, up to 5MB.");
+        return;
+      }
+      setTrouble("");
+      setAvatar({ kind: "set", file });
+      setPreview(URL.createObjectURL(file));
+    },
+    removePhoto() {
+      setTrouble("");
+      setAvatar({ kind: "remove" });
+      setPreview(null);
+    },
+    async save() {
+      if (busy) return;
+      setBusy(true);
+      const problem = await saveProfile(name, avatar);
+      setBusy(false);
+      if (problem) setTrouble(problem);
+      else closeSheet();
+    },
+  };
+}

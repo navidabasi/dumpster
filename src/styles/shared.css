@@ -1,0 +1,1144 @@
+/* ---- icon buttons, the same in every theme */
+.dz .keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.dz .key {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 12px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    opacity 0.2s,
+    scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.dz .key svg {
+  flex: none;
+  display: block;
+}
+.dz .key:hover {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+.dz .key:active {
+  scale: 0.9;
+}
+.dz .key > span {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dz .heartKey:hover svg {
+  scale: 1.14;
+}
+.dz .heartKey svg {
+  transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.dz .clipKey svg {
+  transition: rotate 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.dz .clipKey:hover svg {
+  rotate: -18deg;
+}
+.dz .clipKey:focus-within {
+  outline: 3px solid #8ceacb;
+  outline-offset: 1px;
+}
+.dz .clipKey input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 0;
+  cursor: pointer;
+}
+.dz .cnt {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  background: var(--heart);
+  color: #fff;
+}
+/* delete always sits alone on the far side */
+.dz .bin {
+  margin-left: auto;
+  opacity: 0;
+}
+.dz .bin.show {
+  opacity: 0.72;
+}
+.dz :is(.timelineCard, .blob, .dug, .said):hover .bin,
+.dz .bin:focus-visible {
+  opacity: 0.72;
+}
+.dz .bin:hover {
+  opacity: 1 !important;
+  background: #b3322a;
+  color: #fff;
+}
+@media (hover: none) {
+  .dz .bin {
+    opacity: 0.72;
+  }
+}
+
+/* ---- photos in a dump: dealt out in a row, gathered into a stack when the light moves on */
+.dz .deal {
+  --w: min(218px, 17cqi);
+  --lap: -9px;
+  display: flex;
+  margin-top: 20px;
+  padding: 4px 4px 12px;
+}
+.dz .deal[data-n="1"] {
+  --w: min(312px, 26cqi);
+}
+.dz .deal[data-n="2"] {
+  --w: min(270px, 21cqi);
+  --lap: 4px;
+}
+.dz .deal[data-n="4"] {
+  --w: min(178px, 15cqi);
+  --lap: -16px;
+}
+.dz .deal[data-n="5"] {
+  --w: min(156px, 13cqi);
+  --lap: -22px;
+}
+.dz .deal.small {
+  --w: min(138px, 17.4cqi) !important;
+  --lap: -4px !important;
+  margin-top: 14px;
+}
+.dz .snap {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--w);
+  aspect-ratio: 5/4;
+  border: solid #fffdf6;
+  border-width: 6px 6px 19px;
+  border-radius: 5px;
+  background: #fffdf6;
+  box-shadow: 0 14px 26px rgba(14, 5, 12, 0.36);
+  rotate: var(--r);
+  translate: 0 var(--y);
+  z-index: calc(9 - var(--k));
+  transition:
+    transform 0.8s cubic-bezier(0.2, 1.2, 0.3, 1) calc(var(--k) * 65ms),
+    rotate 0.35s,
+    box-shadow 0.35s;
+}
+.dz .deal.small .snap {
+  border-width: 5px 5px 13px;
+}
+.dz .snap + .snap {
+  margin-left: var(--lap);
+}
+.dz .snap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dz button.snap {
+  cursor: zoom-in;
+}
+.dz button.snap:is(:hover, :focus-visible) {
+  transform: translateY(-9px) scale(1.06);
+  rotate: 0deg;
+  z-index: 20;
+  box-shadow: 0 26px 40px rgba(14, 5, 12, 0.42);
+  transition-delay: 0s;
+  transition-duration: 0.35s;
+}
+.dz[data-sec] .o .snapSection:not([data-on="1"]) .snap {
+  transform: translate(calc(var(--k) * (var(--w) + var(--lap)) * -1 + var(--k) * 14px), calc(var(--k) * 7px))
+    rotate(calc(var(--k) * 6deg));
+}
+.dz :is(.deal.in, .sa .deal) .snap {
+  animation: dealA 0.8s cubic-bezier(0.2, 1.2, 0.3, 1) calc(var(--k) * 65ms) backwards;
+}
+.dz .sb .deal .snap {
+  animation: dealB 0.8s cubic-bezier(0.2, 1.2, 0.3, 1) calc(var(--k) * 65ms) backwards;
+}
+@keyframes dealA {
+  from {
+    transform: translate(calc(var(--k) * (var(--w) + var(--lap)) * -1 + var(--k) * 14px), calc(var(--k) * 7px))
+      rotate(calc(var(--k) * 6deg + 5deg)) scale(0.86);
+  }
+}
+@keyframes dealB {
+  from {
+    transform: translate(calc(var(--k) * (var(--w) + var(--lap)) * -1 + var(--k) * 14px), calc(var(--k) * 7px))
+      rotate(calc(var(--k) * 6deg + 5deg)) scale(0.86);
+  }
+}
+.dz .takeOff {
+  position: absolute;
+  right: -9px;
+  top: -11px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2a1622;
+  color: #fffdf6;
+  box-shadow: 0 3px 8px rgba(14, 5, 12, 0.4);
+  transition:
+    scale 0.2s,
+    background 0.2s;
+}
+.dz .takeOff::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+.dz .takeOff:hover {
+  scale: 1.14;
+  background: #b3322a;
+}
+
+/* ---- a print reads like a post: face, picture, hearts, words */
+.dz .postHead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 60px;
+  padding: 0 4px;
+  color: #2f2329;
+  font-size: 15px;
+}
+.dz .postHead b {
+  font-weight: 700;
+}
+.dz .postHead time {
+  margin-left: auto;
+  font-family: var(--script), "Segoe Script", cursive;
+  font-size: 27px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.dz .postFace {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  background: radial-gradient(circle at 34% 28%, #ffd9ac, #c97f5c 58%, #7a4436);
+  color: #2b1214;
+  text-transform: lowercase;
+}
+.dz .reelBox {
+  position: relative;
+  isolation: isolate;
+}
+.dz .reel {
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  aspect-ratio: 4/3;
+  width: 100%;
+  max-height: calc(var(--H) * 0.43);
+}
+.dz .slide {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  overflow: hidden;
+}
+.dz button.slide {
+  cursor: zoom-in;
+}
+.dz .slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dz .slide .takeOff {
+  right: 12px;
+  top: 12px;
+}
+.dz .dots {
+  position: absolute;
+  left: 50%;
+  bottom: 13px;
+  translate: -50% 0;
+  display: flex;
+  gap: 7px;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+.dz .dots i,
+.dz .dots b {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 253, 246, 0.5);
+}
+.dz .dots b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #fffdf6;
+  translate: calc(var(--at, 0) * 14px) 0;
+  scale: 1.25;
+  transition: translate 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.dz .turn {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 253, 246, 0.88);
+  color: #2f2329;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    scale 0.2s;
+}
+.dz .turn.prev {
+  left: 12px;
+}
+.dz .turn.next {
+  right: 12px;
+}
+.dz .reelBox:hover .turn,
+.dz .turn:focus-visible {
+  opacity: 1;
+}
+.dz .turn:hover {
+  scale: 1.1;
+}
+.dz .reelBox:not([style*="--at"]) .turn.prev,
+.dz .reelBox[style*="--at: 0"] .turn.prev,
+.dz .reelBox[data-end="1"] .turn.next {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- one filter list, every row the same width whatever it counts */
+.dz .sift {
+  position: absolute;
+  z-index: 6;
+  left: 18px;
+  top: 88px;
+  width: 212px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: opacity 0.35s;
+}
+.dz .sf {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 2.4ch;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--out) 82%, transparent);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.dz .sf span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dz .sf b {
+  font-weight: 500;
+  opacity: 0.7;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dz .sf:hover {
+  color: var(--out);
+  background: color-mix(in srgb, var(--out) 9%, transparent);
+}
+.dz .sf.on {
+  color: var(--out);
+  background: color-mix(in srgb, var(--out) 15%, transparent);
+}
+.dz .sf.fv.on svg path {
+  fill: var(--heart);
+  stroke: var(--heart);
+}
+.dz .sf.sfBin {
+  grid-template-columns: 18px;
+  justify-content: center;
+  width: 44px;
+  margin-top: 10px;
+  padding: 0;
+}
+.dz .sf.sfBin:hover {
+  background: #b3322a;
+  color: #fff;
+}
+.dz:is(.lights, .spot, .waxy) .sift {
+  width: 224px;
+  background: rgba(26, 13, 24, 0.56);
+  border-radius: 18px;
+  padding: 6px;
+}
+.land .sift {
+  flex-direction: row;
+  left: 34px;
+  top: 72px;
+  width: auto;
+}
+.land .sf {
+  flex: 0 0 172px;
+  width: 172px;
+}
+.land .sf.sfBin {
+  flex: 0 0 44px;
+  width: 44px;
+  margin: 0 0 0 14px;
+}
+@container (max-width:1580px) {
+  .orig .sift {
+    flex-direction: row;
+    left: 0;
+    right: 0;
+    top: 60px;
+    width: auto;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    padding: 0 14px;
+    justify-content: safe center;
+  }
+  .orig .sf {
+    flex: 0 0 172px;
+    width: 172px;
+  }
+  .orig .sf.sfBin {
+    flex: 0 0 44px;
+    width: 44px;
+    margin: 0 0 0 14px;
+  }
+}
+@container (max-width:1240px) {
+  .dz:is(.lights, .spot, .waxy) .sift {
+    flex-direction: row;
+    left: 50%;
+    translate: -50% 0;
+    right: auto;
+    top: 64px;
+    width: max-content;
+    max-width: calc(100cqi - 24px);
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .dz:is(.lights, .spot, .waxy) .sf {
+    flex: 0 0 166px;
+    width: 166px;
+  }
+  .dz:is(.lights, .spot, .waxy) .sf.sfBin {
+    flex: 0 0 44px;
+    width: 44px;
+    margin: 0 0 0 14px;
+  }
+}
+
+/* ---- folders */
+.dz .folderList {
+  display: grid;
+  gap: 3px;
+  max-height: 264px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dz .folderRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dz .folderPick {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+.dz .folderPick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dz .folderPick b {
+  font-weight: 500;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.dz .folderPick:hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.dz .folderRow.on .folderPick {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.dz .folderNew {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  gap: 10px;
+  align-items: center;
+}
+.dz .folderMark {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.dz .folderNew input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px 0 46px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 16px;
+  font-weight: 600;
+  outline-offset: 0;
+}
+.dz .goKey {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--goBg, var(--btn));
+  color: var(--goInk, var(--btnInk));
+  transition:
+    scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+    opacity 0.2s;
+}
+.dz .goKey:hover:not(:disabled) {
+  scale: 1.07;
+}
+.dz .goKey:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+.dz .folderNone {
+  margin: 0;
+  font-size: 16px;
+  opacity: 0.8;
+}
+.dz .binGo {
+  justify-self: start;
+  height: 48px;
+  padding: 0 20px 0 16px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #b3322a;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  transition: background 0.2s;
+}
+.dz .binGo:hover {
+  background: #8f241d;
+}
+
+/* ---- the slide menu */
+.dz .side {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  visibility: hidden;
+  transition: visibility 0s 0.42s;
+}
+.dz .side.open {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.dz .sideShade {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 4, 10, 0.58);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.dz .side.open .sideShade {
+  opacity: 1;
+}
+.dz .sideIn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(330px, 84cqi);
+  box-sizing: border-box;
+  padding: 12px 14px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden auto;
+  background: var(--panel);
+  color: var(--pInk);
+  transform: translateX(103%);
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.3, 1);
+  box-shadow: -24px 0 60px rgba(10, 4, 10, 0.4);
+  touch-action: pan-y;
+}
+.dz .side.open .sideIn {
+  transform: none;
+}
+.dz .sideTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 0 10px 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.dz .sideTop .key {
+  margin-left: auto;
+}
+.dz .sideFace {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--btn);
+  color: var(--btnInk);
+  font-size: 16px;
+  font-weight: 800;
+}
+.dz .sideRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 600;
+  transform: translateX(44px);
+  opacity: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.3, 1),
+    opacity 0.35s,
+    background 0.2s;
+}
+.dz .side.open .sideRow {
+  transform: none;
+  opacity: 1;
+  transition-delay: calc(var(--k) * 34ms + 70ms), calc(var(--k) * 34ms + 70ms), 0s;
+}
+.dz .sideRow em,
+.o .menuItem em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.66;
+}
+.dz .sideRow:hover,
+.dz .sideRow:active {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.dz .sideRow.on {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.dz .sideRow.far {
+  margin-top: auto;
+}
+.orig .sideIn {
+  background: radial-gradient(420px 320px at 100% 0, rgba(255, 176, 112, 0.2), transparent), #1d1218;
+  color: #fefef2;
+}
+.orig.day .sideIn {
+  background: radial-gradient(420px 320px at 100% 0, rgba(255, 196, 160, 0.6), transparent), #fff8f3;
+  color: #2a1d27;
+}
+.orig .shell {
+  transition:
+    opacity 0.3s 0.12s,
+    transform 0.46s cubic-bezier(0.22, 1, 0.3, 1);
+}
+@container (max-width:760px) {
+  .orig.menuOn .shell {
+    transform: translateX(-38px);
+  }
+}
+@container (min-width:761px) {
+  .orig .side {
+    display: none;
+  }
+}
+
+/* ---- signing up: one small column in the light, always in the default theme */
+.dz .gate {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  overflow: hidden auto;
+  color: #fefef2;
+  font-family: "Inter Variable", Inter, "Avenir Next", "Segoe UI", sans-serif;
+  animation: gateIn 0.45s ease-out;
+  transition: opacity 0.5s;
+  --prime: #f6ead8;
+  --primeInk: #2a1a14;
+}
+.dz .gate.day {
+  color: #2a1d27;
+  --prime: #2a1d27;
+  --primeInk: #fff8f2;
+}
+.dz .gate.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes gateIn {
+  from {
+    opacity: 0;
+  }
+}
+.dz .gateRoom {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.dz .gateX {
+  position: absolute;
+  z-index: 4;
+  right: 18px;
+  top: 12px;
+}
+.dz .gateIn {
+  position: relative;
+  z-index: 3;
+  box-sizing: border-box;
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 64px 24px;
+  transition: opacity 0.35s;
+}
+.dz .hi .gateIn {
+  opacity: 0;
+  pointer-events: none;
+}
+.dz .hi .gateX {
+  opacity: 0;
+  pointer-events: none;
+}
+.dz .gateForm {
+  min-width: 0;
+  width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: dzin1 0.55s cubic-bezier(0.22, 1, 0.3, 1);
+}
+.dz .gateForm h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 25px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.dz .gateDump {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dz .gateSub {
+  margin: -4px 0 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  opacity: 0.72;
+}
+.dz h1 + .gateSub {
+  margin-top: 0;
+}
+.dz :is(.gBtn, .gateGo) {
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background 0.18s,
+    opacity 0.18s;
+}
+.dz .gBtn {
+  background: #131314;
+  color: #e3e3e3;
+  box-shadow: inset 0 0 0 1px #8e918f;
+}
+.dz .gBtn:hover {
+  background: #26262a;
+}
+.dz .day .gBtn {
+  background: #fff;
+  color: #1f1f1f;
+  box-shadow: inset 0 0 0 1px #747775;
+}
+.dz .day .gBtn:hover {
+  background: #f3f3f4;
+}
+.dz .gateGo {
+  background: var(--prime);
+  color: var(--primeInk);
+}
+.dz .gateGo:hover {
+  opacity: 0.88;
+}
+.dz .gateOr {
+  text-align: center;
+  font-size: 13.5px;
+  opacity: 0.6;
+  line-height: 1.3;
+  margin: 1px 0;
+}
+.dz .fieldIn {
+  position: relative;
+  display: block;
+}
+.dz .fieldIn input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 16px;
+  font-weight: 500;
+  transition: background 0.18s;
+}
+.dz .fieldIn input::placeholder {
+  color: inherit;
+  opacity: 0.62;
+}
+.dz .fieldIn input:focus {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.dz .fieldIn .key {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  opacity: 0.75;
+}
+.dz .gateSwap {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  text-align: center;
+  color: color-mix(in srgb, currentColor 76%, transparent);
+}
+.dz .gateSwap button {
+  font-weight: 600;
+  min-height: 32px;
+  color: #fefef2;
+}
+.dz .day .gateSwap button {
+  color: #2a1d27;
+}
+.dz .gateSwap button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dz .field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.dz .sideKeys {
+  margin-left: auto;
+}
+.dz .sideTop .sideKeys .key {
+  margin-left: 0;
+}
+/* signed in: the light finds you, says hello, and your face flies up to its place in the header */
+.dz .hello {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.dz .helloIn {
+  width: min(420px, 86cqi);
+}
+.dz .helloFace {
+  position: relative;
+  z-index: 2;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 31px;
+  font-weight: 600;
+  background: var(--prime);
+  color: var(--primeInk);
+  animation: helloFace 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) 0.18s backwards;
+}
+@keyframes helloFace {
+  from {
+    scale: 0;
+  }
+}
+.dz .helloName {
+  margin: 20px 0 0;
+  font-size: clamp(52px, 5cqi, 68px);
+  line-height: 1.2;
+  clip-path: inset(-20% -10% -20% -10%);
+  animation: helloName 0.8s cubic-bezier(0.6, 0, 0.2, 1) 0.42s backwards;
+}
+@keyframes helloName {
+  from {
+    clip-path: inset(-20% 110% -20% -10%);
+  }
+}
+.dz .helloSub {
+  margin: 18px 0 0;
+  font-size: 17px;
+  animation: gateIn 0.5s ease-out 0.85s backwards;
+}
+.dz .hello.off :is(.helloName, .helloSub) {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+/* on a phone it comes up over what you were writing */
+@container (max-width:760px) {
+  .dz .gate {
+    animation: gateUp 0.5s cubic-bezier(0.22, 1, 0.3, 1);
+  }
+  .dz .gateIn {
+    padding: 64px 26px 40px;
+  }
+  .dz .gateForm {
+    width: min(360px, 100%);
+    animation: none;
+  }
+  .dz .gateX {
+    right: 10px;
+    top: 8px;
+  }
+  .dz .gate.gone {
+    opacity: 0;
+    transform: translateY(34%);
+    transition:
+      transform 0.4s cubic-bezier(0.5, 0, 0.8, 0.4),
+      opacity 0.22s;
+  }
+  .dz .gate.gone.hi {
+    opacity: 0;
+    transform: none;
+    transition: opacity 0.5s;
+  }
+}
+@keyframes gateUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ---- dump it: flat, in the colour of whatever the theme is made of */
+.dz .dumpb {
+  box-shadow: none;
+  transition:
+    transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+    background 0.2s,
+    border-radius 0.9s ease-in-out;
+}
+.spot .dumpb {
+  background: #ffe0b3;
+  color: #31180f;
+}
+.spot .dumpb:hover {
+  background: #fff0d6;
+}
+.lights .dumpb {
+  background: #ffb678;
+  color: #2a1622;
+}
+.lights .dumpb:hover {
+  background: #ffd3a3;
+}
+.waxy .dumpb {
+  background: #8e2c4a;
+  color: #ffeed6;
+  border-radius: 32px 26px 34px 24px/28px 34px 26px 33px;
+}
+.waxy .dumpb:hover {
+  background: #a53a59;
+  border-radius: 25px 34px 24px 35px/34px 25px 35px 26px;
+  transform: none;
+}
+.land .dumpb {
+  background: #74304b;
+  color: #fff4e6;
+  border-radius: 10px;
+}
+.land .dumpb:hover {
+  background: #a5475a;
+  transform: translateY(2px);
+}
+
+/* ---- odds and ends */
+.dz .unfold {
+  height: 0;
+  overflow: hidden;
+  transition: height 0.38s cubic-bezier(0.22, 1, 0.3, 1);
+}
+.dz .ghosts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dz .ghosts * {
+  pointer-events: none !important;
+}
+.dz .markd {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.dz .day0:focus-visible {
+  z-index: 5;
+  outline-offset: -4px;
+}
+.dz .day0:hover {
+  z-index: 2;
+}
+@container (max-width:760px) {
+  .dz .bin {
+    opacity: 0.72;
+  }
+  .dz .sift {
+    padding: 0 14px !important;
+    left: 0 !important;
+    right: 0 !important;
+    translate: none !important;
+    max-width: none !important;
+    width: auto !important;
+    flex-direction: row;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    background: none !important;
+    justify-content: flex-start !important;
+    top: 62px;
+  }
+  .dz .sf {
+    flex: 0 0 160px !important;
+    width: 160px !important;
+  }
+  .dz .sf.sfBin {
+    flex: 0 0 44px !important;
+    width: 44px !important;
+    margin: 0 0 0 10px !important;
+  }
+  .dz .deal[data-n] {
+    --w: 34cqi;
+    --lap: -9cqi;
+  }
+  .dz .deal[data-n="1"] {
+    --w: 62cqi;
+  }
+  .dz .deal[data-n="2"] {
+    --w: 42cqi;
+    --lap: -3cqi;
+  }
+  .dz .deal[data-n="4"] {
+    --w: 31cqi;
+    --lap: -13cqi;
+  }
+  .dz .deal[data-n="5"] {
+    --w: 29cqi;
+    --lap: -15.5cqi;
+  }
+  .dz .turn {
+    display: none;
+  }
+  .dz .keys {
+    gap: 0;
+  }
+  .dz .key > span {
+    max-width: 92px;
+  }
+}

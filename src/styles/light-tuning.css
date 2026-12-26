@@ -1,0 +1,1545 @@
+.o {
+  --panel-border: rgba(255, 255, 255, 0.58);
+  --muted-ink: rgba(254, 254, 242, 0.72);
+  --button: #f8f3e9;
+  --button-ink: #2f2c2a;
+  --ink: #fefef2;
+  --reveal: 1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  font-size: 16px;
+  font-weight: 400;
+  text-align: left;
+}
+:where(.o) * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+.orig button:focus-visible,
+.orig input:focus-visible {
+  outline-color: #f4d68b !important;
+}
+.o .texture {
+  background-image:
+    radial-gradient(circle at 18% 15%, rgba(255, 255, 255, 0.27), transparent 26%),
+    radial-gradient(circle at 84% 82%, rgba(255, 255, 255, 0.17), transparent 32%),
+    linear-gradient(rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0.022));
+}
+.o .grain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.05;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .55 0 0 0 0 .5 0 0 0 1.4 -.35'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.o .theaterMask {
+  will-change: auto;
+  --spot-x: 50cqi;
+  --spot-y: calc(var(--H) * 0.54);
+  --spot-rx: min(56cqi, 620px);
+  --spot-ry: min(calc(var(--H) * 0.48), 430px);
+}
+.o .snapScroller {
+  overscroll-behavior: contain;
+  outline: 0;
+  scrollbar-gutter: stable both-edges;
+}
+.dz[data-sec]:not([data-sec="0"]) .o .topLogo,
+.o.cal .topLogo {
+  opacity: 0.9;
+  pointer-events: auto;
+}
+.dz .o .topLogo:hover {
+  opacity: 1;
+}
+.dz[data-sec] .o .snapSection:not([data-on="1"]) {
+  --reveal: 0.08;
+}
+.o .entryBody {
+  overflow-wrap: break-word;
+}
+.o .timelineCard {
+  cursor: pointer;
+}
+.o .menuPanel,
+.o .picker {
+  animation: opop 0.22s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.o .menuPanel {
+  transform-origin: 100% 0;
+}
+@keyframes opop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+.o .modalBackdrop {
+  animation: ofade 0.2s;
+}
+.o .modalCard,
+.o .confirmCard {
+  animation: orise 0.3s cubic-bezier(0.2, 1.2, 0.4, 1);
+  max-height: 100%;
+  overflow: auto;
+}
+.o .modalCard h2,
+.o .confirmCard h2 {
+  line-height: 1.25;
+}
+@keyframes ofade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes orise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+.o .overlay {
+  overflow: hidden;
+  padding: 0;
+  animation: ofade 0.28s;
+}
+.o .calScroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  scrollbar-gutter: stable both-edges;
+  padding: 80px 24px 40px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(176, 176, 176, 0.36) transparent;
+}
+.o .picker {
+  background: linear-gradient(148deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05)), rgb(36, 31, 42);
+}
+.o .pickerBackdrop {
+  background: rgba(4, 2, 8, 0.7);
+  backdrop-filter: none;
+}
+.o .headerCenter {
+  z-index: 12;
+}
+.o .gridCard > .checkbox,
+.o .gridCard > .cardDeleteButton {
+  position: absolute;
+  z-index: 3;
+}
+.o .gridCardBody {
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: rgba(254, 254, 242, 0.96);
+  align-self: stretch;
+  flex: 0 0 auto;
+  margin-bottom: auto;
+}
+.o .checkbox svg {
+  opacity: 0;
+}
+.o .checkboxChecked svg {
+  opacity: 1;
+}
+.o .cardDeleteButton:focus-visible {
+  opacity: 1;
+  background: rgba(180, 40, 40, 0.2);
+  color: rgba(255, 140, 140, 0.85);
+}
+.o .card::after {
+  transition: opacity 0.28s;
+}
+@keyframes osink {
+  to {
+    opacity: 0;
+    transform: translateY(150px);
+    filter: blur(3px);
+  }
+}
+.o .themeCard {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.o .themeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 14px;
+  overflow: auto;
+  padding: 3px;
+}
+.o .themePick {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.o .themePick[aria-pressed="true"] > span:first-child {
+  box-shadow:
+    0 0 0 2px #fdf8ee,
+    0 0 0 4px #2f272b;
+}
+.o .searchResults {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(47, 39, 43, 0.35) transparent;
+}
+.o .searchResults:empty {
+  display: none;
+}
+@container (max-width:480px) {
+  .o .calScroll {
+    padding: 76px 14px 30px;
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+  }
+  .o .themeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.orig .vb {
+  border-radius: 12px;
+}
+.orig .vth[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #fefef2 !important;
+}
+.o .grow {
+  display: grid;
+  font-size: var(--fs);
+  line-height: 1.42;
+  letter-spacing: -0.011em;
+  font-weight: 500;
+  position: relative;
+}
+.o .grow::after {
+  content: attr(data-v) "\200b";
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  visibility: hidden;
+  pointer-events: none;
+}
+.o .grow::after,
+.o .grow textarea {
+  grid-area: 1/1;
+  min-width: 0;
+  width: 100%;
+  max-height: calc(var(--H) * 0.4);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  color: #fefef2;
+  overflow-wrap: break-word;
+}
+.o .grow textarea {
+  height: 100%;
+  overflow-y: auto;
+  caret-color: #ffcf8f;
+}
+.o .grow textarea::placeholder {
+  color: rgba(254, 254, 242, 0.6);
+}
+.o .grow[data-cut="1"] textarea {
+  -webkit-mask-image: linear-gradient(transparent, #000 30px);
+  mask-image: linear-gradient(transparent, #000 30px);
+}
+.o .grow.void:not(:focus-within)::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 0.24em;
+  width: 2.5px;
+  height: 1.05em;
+  border-radius: 2px;
+  background: #ffcf8f;
+  animation: oblink 1.15s steps(1) infinite;
+}
+@keyframes oblink {
+  50% {
+    opacity: 0;
+  }
+}
+.o .pen {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail-card-width);
+  min-height: 352px;
+  padding: 32px 38px 26px;
+}
+.o .pen .grow {
+  flex: 1 0 auto;
+}
+.o .penLabel {
+  font-size: 1rem;
+  font-weight: 600;
+  color: rgba(255, 255, 244, 0.78);
+  margin-bottom: 12px;
+}
+.o .todayMark {
+  color: #ffcf8f;
+}
+.o .entryBody,
+.o .entryGrow {
+  min-height: 150px;
+  font-size: var(--fs);
+  line-height: 1.42;
+  letter-spacing: -0.011em;
+  font-weight: 500;
+  padding: 0;
+}
+.o .timelineCard {
+  padding: 32px 38px 24px;
+}
+.o .timelineActions .dateInput {
+  height: 38px;
+}
+.o .setting .grow {
+  animation: osink 0.6s cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
+}
+.o .gridCardDate {
+  font-size: 0.84rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #ffcf8f;
+}
+.o .lineDate {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+
+/* in the light: no cards, the spotlight is the page you write on */
+.o.skLight .card,
+.o.skLight .gridCard {
+  background: none;
+  border-color: transparent;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+.o.skLight .pen::before,
+.o.skLight .timelineCard::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -64px -150px -70px -130px;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side, rgba(255, 150, 78, 0.16), rgba(255, 140, 70, 0.06) 60%, rgba(255, 140, 70, 0)),
+    radial-gradient(closest-side, rgba(38, 15, 17, 0.66), rgba(38, 15, 17, 0.5) 55%, rgba(38, 15, 17, 0));
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.o.skLight .pen::before,
+.o.skLight [data-on="1"] .timelineCard::before {
+  opacity: 1;
+}
+.o.skLight .card::after,
+.o.skLight .gridCard::after {
+  display: none;
+}
+.o.skLight .cardGrid {
+  gap: 30px 34px;
+}
+.o.skLight .gridCard {
+  border-radius: 0;
+  border-width: 1px 0 0;
+  border-top: 1px solid rgba(255, 240, 224, 0.3);
+  padding: 16px 2px 8px;
+  min-height: 176px;
+  isolation: isolate;
+}
+.o.skLight .gridCard::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -46px -60px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 206, 152, 0.3),
+    rgba(255, 190, 130, 0.12) 55%,
+    rgba(255, 180, 120, 0)
+  );
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.o.skLight .gridCard:hover::before,
+.o.skLight .gridCard:focus-within::before {
+  opacity: 1;
+}
+.o.skLight .gridCard:hover {
+  transform: none;
+  border-top-color: #ffcf8f;
+  z-index: 2;
+}
+.o.skLight .gridCardBody {
+  color: rgba(254, 254, 242, 0.84);
+  font-size: 1.02rem;
+}
+.o.skLight .gridCard:hover .gridCardBody {
+  color: #fefef2;
+}
+.o.skLight .gridCardSelected {
+  border-top: 2px solid #ffcf8f;
+}
+.o.skLight .gridCardSelected::before {
+  opacity: 0.75;
+}
+.o.skLight .overlay::before {
+  background: radial-gradient(
+    circle 460px at var(--cal-mx) var(--cal-my),
+    rgba(255, 206, 146, 0.15) 0%,
+    rgba(255, 190, 110, 0.06) 50%,
+    transparent 100%
+  );
+}
+
+/* flat header: nothing behind it, the page simply fades out before it gets there */
+.o .topBar {
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.o .snapScroller,
+.o .calScroll {
+  -webkit-mask-image: linear-gradient(transparent 40px, #000 100px);
+  mask-image: linear-gradient(transparent 40px, #000 100px);
+}
+.o .topLogo {
+  text-shadow: none;
+}
+.o .flush {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse var(--spot-rx) var(--spot-ry) at var(--spot-x) var(--spot-y),
+    rgba(255, 92, 92, 0.5),
+    rgba(255, 84, 84, 0.22) 55%,
+    rgba(255, 84, 84, 0) 92%
+  );
+}
+.orig .sift {
+  opacity: 0;
+  pointer-events: none;
+}
+.orig[data-sec]:not([data-sec="0"]) .sift {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* daylight */
+.o .dayRoom {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.42s ease-in-out;
+  background:
+    radial-gradient(
+      ellipse calc(var(--spot-rx) * 1.08) calc(var(--spot-ry) * 1.12) at var(--spot-x) var(--spot-y),
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 250, 246, 0.42) 38%,
+      rgba(228, 216, 228, 0.3) 72%,
+      rgba(206, 193, 212, 0.6) 100%
+    ),
+    radial-gradient(circle at 10% 24%, rgba(255, 186, 140, 0.75), transparent 44%),
+    radial-gradient(circle at 82% 14%, rgba(166, 232, 212, 0.8), transparent 42%),
+    radial-gradient(circle at 28% 80%, rgba(255, 226, 174, 0.85), transparent 44%),
+    radial-gradient(circle at 88% 78%, rgba(242, 160, 166, 0.75), transparent 46%), #f3e6e4;
+}
+.o.day .dayRoom {
+  opacity: 1;
+}
+.o.day .grain {
+  opacity: 0.03;
+}
+.o.day .flush {
+  background: radial-gradient(
+    ellipse var(--spot-rx) var(--spot-ry) at var(--spot-x) var(--spot-y),
+    rgba(255, 120, 120, 0.6),
+    rgba(255, 130, 130, 0.26) 55%,
+    rgba(255, 130, 130, 0) 92%
+  );
+}
+.o.day {
+  --ink: #2a1d27;
+  --muted-ink: rgba(42, 29, 39, 0.8);
+  --button: #2a1d27;
+  --button-ink: #fff8f2;
+}
+.o.day .topLogo,
+.o.day .accountIdentity,
+.o.day .searchTrigger,
+.o.day .grow textarea,
+.o.day .monthText {
+  color: #2a1d27;
+}
+.o.day .menuLine {
+  background: #2a1d27;
+}
+.o.day .accountAvatar {
+  background: rgba(42, 29, 39, 0.16);
+  border-color: rgba(42, 29, 39, 0.35);
+}
+.o.day .grow textarea::placeholder {
+  color: rgba(42, 29, 39, 0.6);
+}
+.o.day .grow textarea {
+  caret-color: #d8452f;
+}
+.o.day .grow.void::before {
+  background: #d8452f !important;
+}
+.o.day .penLabel,
+.o.day .lineDate,
+.o.day .metaBar,
+.o.day .gridCardMeta {
+  color: #5f4c59;
+}
+.o.day .todayMark,
+.o.day .gridCardDate {
+  color: #a83a22;
+}
+.o.day .emptyState {
+  color: #2a1d27;
+  border-color: rgba(42, 29, 39, 0.25);
+  background: rgba(255, 255, 255, 0.4);
+}
+.o.day.skLight .pen::before,
+.o.day.skLight .timelineCard::before {
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 255, 255, 0.82),
+    rgba(255, 255, 255, 0.5) 55%,
+    rgba(255, 255, 255, 0)
+  );
+}
+.o.day .overlay {
+  background: linear-gradient(120deg, #e9dce2, #efe3df 45%, #e2dfe6);
+}
+.o.day .overlay::before,
+.o.day.skLight .overlay::before {
+  background: radial-gradient(
+    circle 460px at var(--cal-mx) var(--cal-my),
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.3) 55%,
+    transparent
+  );
+}
+.o.day .yearText,
+.o.day .entryCount,
+.o.day .calEmpty {
+  color: #6b5965;
+}
+.o.day :is(.calKey, .navButton) {
+  background: rgba(42, 29, 39, 0.09);
+  color: #2a1d27;
+}
+.o.day.skLight .gridCard {
+  border-top-color: rgba(42, 29, 39, 0.32);
+}
+.o.day .gridCardBody,
+.o.day.skLight .gridCardBody,
+.o.day.skLight .gridCard:hover .gridCardBody {
+  color: #2a1d27;
+}
+.o.day.skLight .gridCard:hover,
+.o.day.skLight .gridCardSelected {
+  border-top-color: #a83a22;
+}
+.o.day.skLight .gridCard::before {
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.4) 55%, transparent);
+}
+.o.day .checkbox {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: rgba(42, 29, 39, 0.45);
+}
+.o.day .checkboxChecked {
+  background: #2a1d27;
+  border-color: #2a1d27;
+  color: #fff;
+}
+.o.day .picker {
+  background: #fffaf5;
+  border-color: rgba(42, 29, 39, 0.14);
+}
+.o.day :is(.pickerItem, .pickerYearLabel, .pickerYearButton) {
+  color: #2a1d27;
+}
+.o.day .pickerItemActive {
+  background: #2a1d27;
+  color: #fffaf5;
+}
+.o.day .pickerItem:not(.pickerItemActive):hover {
+  background: rgba(42, 29, 39, 0.08);
+}
+.o.day .pickerBackdrop {
+  background: rgba(120, 100, 120, 0.35);
+}
+.day .vwords,
+.day .vb {
+  background: rgba(42, 29, 39, 0.82) !important;
+}
+:where(.o.shell)
+  :where(h1, p, textarea, label, time, span, b, .topLogo, .lineDate, .metaBar, .gridCardBody, .monthText, .yearText) {
+  transition: color 0.42s ease-in-out;
+}
+.o.skLight .pen::before,
+.o.skLight .timelineCard::before {
+  animation: veilN 0.6s ease-in-out;
+}
+.o.day.skLight .pen::before,
+.o.day.skLight .timelineCard::before {
+  animation: veilD 0.6s ease-in-out;
+}
+@keyframes veilN {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes veilD {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- the row under a dump, and the button that follows the light */
+.o .penRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 0 -11px;
+  color: rgba(255, 250, 242, 0.88);
+}
+.o .timelineActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  margin: 14px -11px 0;
+  color: rgba(255, 250, 242, 0.88);
+}
+.o .timelineActions .keys:last-child .dumpIt {
+  margin-left: 4px;
+}
+.o .folderKey + .dateInput {
+  margin-left: 4px;
+}
+.o .dumpIt {
+  height: 46px;
+  padding: 0 25px;
+  border-radius: 12px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #f6ead8;
+  color: #2a1a14;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.o .dumpIt:hover:not(:disabled) {
+  background: #fff8ec;
+}
+.o .dumpIt:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.o .dumpIt:disabled {
+  background: rgba(255, 226, 190, 0.13);
+  color: rgba(255, 240, 222, 0.62);
+  cursor: default;
+}
+.o .sheetGo {
+  justify-self: start;
+}
+.o .xKey {
+  margin-right: -9px;
+}
+.o :is(.modalCard, .confirmCard) .searchHeader {
+  min-height: 44px;
+}
+.o .signUp {
+  height: 40px;
+  margin-left: -10px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: inherit;
+  transition: background 0.2s;
+}
+.o .signUp:hover {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.o.day .signUp {
+  color: #2a1d27;
+}
+/* one line for the whole timeline; it only ever fades at its two ends */
+.o .railAt {
+  position: absolute;
+  left: var(--rail-x);
+  top: 0;
+  width: 2px;
+  height: 1px;
+  visibility: hidden;
+}
+.o .thread {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 0;
+  pointer-events: none;
+  background: rgba(255, 246, 236, 0.46);
+  -webkit-mask-image: linear-gradient(transparent, #000 140px, #000 calc(100% - 190px), transparent);
+  mask-image: linear-gradient(transparent, #000 140px, #000 calc(100% - 190px), transparent);
+  transition: opacity 0.3s;
+}
+.o.cal .thread {
+  opacity: 0;
+}
+.o.day .thread {
+  background: rgba(42, 29, 39, 0.46);
+}
+.o .lineDate {
+  top: 33px;
+}
+/* menu and search */
+.o .menuItem {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.o .menuItem.far {
+  margin-top: 4px;
+}
+.o .menuItem.on {
+  background: rgba(20, 12, 20, 0.1);
+  font-weight: 600;
+}
+.o .modalBackdrop.pin {
+  align-items: start;
+  padding-top: min(13cqh, 112px);
+}
+.o .modalBackdrop.pin {
+  padding-top: max(76px, calc(var(--H) * 0.12));
+}
+.o .searchCard {
+  max-height: none;
+  overflow: hidden;
+  grid-template-rows: auto auto;
+  gap: 0;
+  padding: 12px 14px;
+}
+.o .searchRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+}
+.o .searchMark {
+  opacity: 0.6;
+  line-height: 0;
+}
+.o .searchRow .searchInput {
+  border: 0;
+  background: none;
+  height: 48px;
+  padding: 0;
+  font-size: 1.08rem;
+  font-weight: 500;
+  outline: 0 !important;
+}
+.o .searchRow .xKey {
+  margin: 0;
+}
+.o .searchResults {
+  max-height: calc(var(--H) * 0.52);
+  padding: 10px 0 2px;
+}
+.o .searchEmpty {
+  padding: 12px 8px 8px;
+}
+.o .searchResultMeta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.o .faceRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.o .faceBig {
+  width: 66px;
+  height: 66px;
+  margin-right: 10px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 27px;
+  font-weight: 700;
+  background: radial-gradient(circle at 34% 28%, #ffd9ac, #c97f5c 58%, #7a4436);
+  color: #2b1214;
+}
+.o .folderCard {
+  width: min(460px, 94cqi);
+  --goBg: #2f272b;
+  --goInk: #fdf8ee;
+}
+/* calendar tiles */
+.o .calKey {
+  background: rgba(255, 255, 255, 0.08);
+}
+.o .calKey.on {
+  background: rgba(255, 236, 214, 0.9);
+  color: #2f2329;
+}
+.o .binMany:hover:not(:disabled) {
+  background: #b3322a;
+  color: #fff;
+}
+.o .binMany:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.o .gridCardMeta {
+  min-height: 40px;
+  gap: 4px;
+  justify-content: flex-start;
+  margin: auto -10px -8px;
+  color: rgba(255, 246, 236, 0.7);
+}
+.o .gridHeart {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+}
+.o .gridCardFolder {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.86rem;
+  letter-spacing: 0;
+  text-transform: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.o .gridCardFolder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o .minis {
+  margin-left: auto;
+  padding-right: 12px;
+  display: flex;
+}
+.o .minis img {
+  width: 46px;
+  height: 38px;
+  object-fit: cover;
+  border: solid #fffdf6;
+  border-width: 3px 3px 7px;
+  border-radius: 3px;
+  box-shadow: 0 5px 10px rgba(14, 5, 12, 0.34);
+  box-sizing: border-box;
+}
+.o .minis img + img {
+  margin-left: -15px;
+}
+.o .cardDeleteButton {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  top: 8px;
+  right: 8px;
+}
+.o .gridCard:hover .cardDeleteButton,
+.o .cardDeleteButton:focus-visible {
+  background: none !important;
+  color: inherit !important;
+  opacity: 0.72;
+}
+.o .gridCard .cardDeleteButton:hover {
+  background: #b3322a !important;
+  color: #fff !important;
+  opacity: 1;
+}
+.o.skLight .checkbox {
+  top: 12px;
+  right: 0;
+}
+.o.skLight .cardDeleteButton {
+  top: 6px;
+  right: -8px;
+}
+.o .gridCard .cover {
+  display: none;
+}
+.o .gridCardDate {
+  padding-right: 44px;
+}
+.o .gridCardBody {
+  flex: 0 1 auto;
+}
+.o .overlay .cardGrid {
+  animation: gridUp 0.55s cubic-bezier(0.22, 1, 0.3, 1);
+}
+.o .overlay .header {
+  animation: gridUp 0.45s cubic-bezier(0.22, 1, 0.3, 1);
+}
+@keyframes gridUp {
+  from {
+    opacity: 0;
+    translate: 0 46px;
+  }
+}
+
+/* ---- prints: a dump is a post in a white frame */
+.o.skPrint .composerWrap,
+.o.skPrint .timelineWrap {
+  --rail-card-width: min(560px, 100%);
+}
+.o.skPrint .pen,
+.o.skPrint .card,
+.o.skPrint .gridCard {
+  border: 0;
+  border-radius: 4px;
+  background: #fffdf6;
+  backdrop-filter: none;
+  box-shadow:
+    0 34px 60px rgba(6, 2, 8, 0.6),
+    0 6px 14px rgba(6, 2, 8, 0.35) !important;
+  isolation: isolate;
+}
+.o.skPrint .card::after,
+.o.skPrint .gridCard::after {
+  display: none;
+}
+.o.skPrint .pen,
+.o.skPrint .timelineCard {
+  padding: 0 14px;
+  min-height: 0;
+}
+.o.skPrint .timelineCard {
+  rotate: 0.35deg;
+}
+.o.skPrint .penLabel {
+  position: absolute;
+  z-index: 1;
+  left: 46px;
+  top: 88px;
+  margin: 0;
+}
+.o.skPrint .pen.pics .penLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.o.skPrint .pen:not(.pics) .grow,
+.o.skPrint .timelineCard:not(.pics) :is(.entryBody, .entryGrow) {
+  box-sizing: border-box;
+  min-height: 356px;
+  padding: 34px 32px;
+  background: radial-gradient(
+    ellipse 85% 100% at var(--spot-local-x, 50%) var(--spot-local-y, 40%),
+    #7b5746,
+    #4a312e 48%,
+    #241619
+  );
+}
+.o.skPrint .pen:not(.pics) .grow {
+  padding-top: 66px;
+}
+.o.skPrint .pen:not(.pics) .grow.void::before {
+  left: 25px;
+  top: calc(66px + 0.22em);
+}
+.o.skPrint .timelineCard:not(.pics) .entryBody {
+  display: grid;
+  align-content: center;
+}
+.o.skPrint .pics :is(.grow, .entryBody),
+.o.skPrint .pics.pen .grow {
+  min-height: 0;
+  padding: 16px 8px 0;
+  font-size: 1.06rem;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: #2f2329;
+}
+.o.skPrint .pen.pics .grow {
+  min-height: 88px;
+}
+.o.skPrint .pics .grow textarea {
+  color: #2f2329;
+  caret-color: #c2573a;
+}
+.o.skPrint .pics .grow textarea::placeholder {
+  color: rgba(47, 35, 41, 0.6);
+}
+.o.skPrint .pics .grow.void::before {
+  background: #c2573a !important;
+  left: 2px;
+  top: 19px;
+  height: 1.2em;
+}
+.o.skPrint .penRow,
+.o.skPrint .timelineActions {
+  height: 66px;
+  margin: 0 -4px;
+  color: #3a2c31;
+}
+.o.skPrint .penRow {
+  margin-right: 0;
+}
+.o.skPrint .pics :is(.penRow, .timelineActions) {
+  height: 60px;
+  margin-top: 4px;
+}
+.o.skPrint .lineDate {
+  display: none;
+}
+.o.skPrint .timelineActions .dateInput {
+  border-color: rgba(58, 44, 49, 0.3);
+  background: none;
+  color: #2f2329;
+  color-scheme: light;
+}
+.o.skPrint :is(.pen, .card) .dumpIt {
+  background: #4a312e;
+  color: #fffaf0;
+}
+.o.skPrint :is(.pen, .card) .dumpIt:hover:not(:disabled) {
+  background: #6b483f;
+}
+.o.skPrint .pen .dumpIt:disabled {
+  background: rgba(58, 44, 49, 0.1);
+  color: #75656a;
+}
+.o.skPrint .setting {
+  animation: oprint 0.64s cubic-bezier(0.55, 0, 0.8, 0.5) forwards;
+}
+.o.skPrint .setting .grow {
+  animation: none;
+}
+@keyframes oprint {
+  25% {
+    transform: translateY(-10px) rotate(-1deg);
+  }
+  100% {
+    transform: translateY(150px) rotate(1.6deg);
+    opacity: 0;
+  }
+}
+.o.skPrint .cardGrid {
+  gap: 26px 24px;
+}
+.o.skPrint .gridCard {
+  padding: 22px 24px 0;
+  min-height: 290px;
+  gap: 0;
+}
+.o.skPrint .gridCard:nth-child(3n + 1) {
+  rotate: -0.7deg;
+}
+.o.skPrint .gridCard:nth-child(3n + 2) {
+  rotate: 0.5deg;
+}
+.o.skPrint .gridCard:nth-child(4n) {
+  rotate: 1deg;
+}
+.o.skPrint .gridCard::before,
+.o.skPrint .gridCard > .cover {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 10px 10px 56px;
+  pointer-events: none;
+}
+.o.skPrint .gridCard::before {
+  background: radial-gradient(circle 260px at var(--cal-lx) var(--cal-ly), #7b5746, #4a312e 52%, #2c1b1d);
+}
+.o.skPrint .gridCard > .cover {
+  display: block;
+  width: calc(100% - 20px);
+  height: calc(100% - 66px);
+  object-fit: cover;
+}
+.o.skPrint .gridCard.pic .gridCardBody {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.o.skPrint .gridCard.pic::after {
+  display: block;
+  z-index: -1;
+  inset: 10px 10px 56px;
+  border-radius: 0;
+  background: rgba(24, 10, 14, 0.72);
+}
+.o.skPrint .gridCard.pic:is(:hover, :focus-within) .gridCardBody {
+  opacity: 1;
+}
+.o.skPrint .gridCardBody {
+  color: rgba(254, 254, 242, 0.96);
+}
+.o.skPrint .gridCardDate {
+  position: absolute;
+  right: 20px;
+  bottom: 7px;
+  padding: 0;
+  font-family: var(--script), "Segoe Script", cursive;
+  font-weight: 400;
+  font-size: 1.75rem;
+  line-height: 1.5;
+  color: #2f2329;
+  text-transform: lowercase;
+}
+.o.skPrint .gridCardMeta {
+  height: 56px;
+  margin: auto -20px 0;
+  padding-top: 0;
+  color: #3a2c31;
+}
+.o.skPrint .gridCardBody {
+  margin-bottom: 26px;
+}
+.o.skPrint .minis {
+  display: none;
+}
+.o.skPrint .gridCard:hover {
+  transform: translateY(-6px);
+}
+.o.skPrint .gridCard > .checkbox {
+  top: -9px;
+  right: -9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #2f2329;
+  background: #fffdf6;
+  color: #2f2329;
+}
+.o.skPrint .gridCard > .checkboxChecked {
+  background: #ffcf8f;
+}
+.o.skPrint .gridCard > .cardDeleteButton {
+  top: 16px;
+  right: 16px;
+  color: #fffdf6 !important;
+  background: rgba(24, 10, 14, 0.55) !important;
+}
+.o.skPrint .gridCard > .cardDeleteButton:hover {
+  background: #b3322a !important;
+}
+.o.skPrint .gridCardSelected {
+  box-shadow:
+    0 0 0 4px #ffcf8f,
+    0 24px 44px rgba(6, 2, 8, 0.6) !important;
+  z-index: 3;
+}
+/* daylight for all of it */
+.o.day .penRow,
+.o.day .timelineActions {
+  color: #3f2f3b;
+}
+.o.day :is(.pen, .card) .dumpIt {
+  background: #ffb79d;
+  color: #431a1d;
+}
+.o.day :is(.pen, .card) .dumpIt:hover:not(:disabled) {
+  background: #ffcdb9;
+}
+.o.day .pen .dumpIt:disabled {
+  background: rgba(42, 29, 39, 0.09);
+  color: #5f4c59;
+}
+.o.day .calKey.on {
+  background: #2a1d27;
+  color: #fff8f2;
+}
+.o.day.skPrint .pen,
+.o.day.skPrint .card,
+.o.day.skPrint .gridCard {
+  background: #fff;
+  box-shadow:
+    0 26px 48px rgba(96, 66, 92, 0.28),
+    0 4px 12px rgba(96, 66, 92, 0.18) !important;
+}
+.o.day.skPrint .pen:not(.pics) .grow,
+.o.day.skPrint .timelineCard:not(.pics) :is(.entryBody, .entryGrow) {
+  background: radial-gradient(
+    ellipse 90% 110% at var(--spot-local-x, 50%) var(--spot-local-y, 40%),
+    #fff3e2,
+    #fcdcc6 50%,
+    #f2c0b2
+  );
+}
+.o.day.skPrint .gridCard::before {
+  background: radial-gradient(circle 280px at var(--cal-lx) var(--cal-ly), #fff3e2, #fcdcc6 52%, #f3c5b6);
+}
+.o.day.skPrint .gridCard.pic::after {
+  background: rgba(255, 244, 234, 0.86);
+}
+.o.day.skPrint .gridCardDate {
+  color: #2f2329;
+}
+.o.day.skPrint .penLabel {
+  color: #5a3f45;
+}
+.o.day.skPrint .timelineCard:not(.pics) .entryBody {
+  color: #2a1d27;
+}
+.o.day.skPrint .cardDeleteButton {
+  color: #2a1d27 !important;
+  background: rgba(255, 253, 246, 0.8) !important;
+}
+@container (max-width:980px) {
+  .o:not(.skPrint) .pen,
+  .o:not(.skPrint) .timelineCard {
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+}
+@container (max-width:760px) {
+  .o .menuPanel {
+    display: none;
+  }
+}
+@container (max-width:480px) {
+  .o .todayMark,
+  .o .thread {
+    display: none;
+  }
+  .o .metaBar {
+    display: none;
+  }
+  .o .pen {
+    width: 100%;
+    min-height: 360px;
+    padding: 22px 20px 18px;
+  }
+  .o .timelineCard {
+    padding: 16px 20px 12px;
+  }
+  .o .penRow {
+    margin-top: 14px;
+  }
+  .o .dumpIt {
+    padding: 0 19px;
+  }
+  .o .entryBody,
+  .o .entryGrow {
+    min-height: 96px;
+  }
+  .o .timelineActions .dateInput {
+    height: 42px;
+    padding: 7px 6px;
+    font-size: 0.82rem;
+    max-width: 122px;
+  }
+  .o .lineDate {
+    top: auto;
+  }
+  .o .snapScroller,
+  .o .calScroll {
+    -webkit-mask-image: linear-gradient(transparent 38px, #000 84px);
+    mask-image: linear-gradient(transparent 38px, #000 84px);
+  }
+  .o.skLight .pen,
+  .o.skLight .timelineCard {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .o.skLight .pen::before,
+  .o.skLight .timelineCard::before {
+    inset: -50px -30px -50px;
+  }
+  .o.skLight .cardGrid {
+    gap: 18px;
+  }
+  .o.skLight .gridCard {
+    min-height: 0;
+    padding: 14px 6px 6px;
+  }
+  .o .gridCardMeta {
+    margin-top: 8px;
+  }
+  .o .cardDeleteButton {
+    display: grid;
+    opacity: 0.72;
+  }
+  .o .gridCardBody {
+    font-size: 1rem;
+  }
+  .o.skPrint .pen,
+  .o.skPrint .timelineCard {
+    padding: 0 10px;
+  }
+  .o.skPrint .pen:not(.pics) .grow,
+  .o.skPrint .timelineCard:not(.pics) :is(.entryBody, .entryGrow) {
+    min-height: 312px;
+    padding: 28px 24px;
+  }
+  .o.skPrint .pen:not(.pics) .grow {
+    padding-top: 58px;
+  }
+  .o.skPrint .penLabel {
+    left: 34px;
+    top: 82px;
+  }
+  .o.skPrint .pen:not(.pics) .grow.void::before {
+    left: 17px;
+    top: calc(58px + 0.22em);
+  }
+  .o.skPrint .gridCard {
+    min-height: 270px;
+  }
+  .o .themeGrid {
+    max-height: 52cqh;
+  }
+  .o.skPrint .cardGrid {
+    gap: 20px;
+  }
+}
+.o .metaBar {
+  justify-content: flex-end;
+  padding: 0 40px;
+}
+.o .thread {
+  background: rgba(255, 246, 236, 0.56);
+}
+.o.skPrint .sectionInner {
+  gap: 16px;
+}
+.o.skPrint .titleBlock {
+  gap: 2px;
+}
+.o.skPrint .titleBlock h1 {
+  font-size: clamp(2.4rem, 4cqi, 3.4rem);
+}
+.o.skPrint .titleBlock p {
+  font-size: clamp(0.95rem, 1.35cqi, 1.12rem);
+}
+.o.skPrint .titleBlock br {
+  display: none;
+}
+.o.skPrint .pen .reel {
+  max-height: calc(var(--H) * 0.33);
+  aspect-ratio: auto;
+  height: calc(var(--H) * 0.33);
+}
+.o.skPrint .metaBar {
+  display: none;
+}
+@container (max-width:480px) {
+  .o .metaBar {
+    padding: 0;
+  }
+  .o.skPrint .titleBlock br {
+    display: inline;
+  }
+  .o.skPrint .pen .reel {
+    height: auto;
+    aspect-ratio: 4/3;
+  }
+}
+.dz .helloSub {
+  margin-top: 40px;
+}
+.o .accountAvatarFallback {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: #f8f3e9;
+  color: #2f2c2a;
+  font-size: 15px;
+  font-weight: 700;
+}
+.o.day .accountAvatarFallback {
+  background: #2a1d27;
+  color: #fff8f2;
+}
+.o .accountIdentity {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.dz .postFace,
+.o .faceBig {
+  background: #ffdcab;
+  color: #33190f;
+}
+.o.day.skPrint .gridCardBody,
+.o.day.skPrint .gridCard:hover .gridCardBody {
+  color: #2a1d27;
+}
+.o :is(.searchResultDate, .searchResultMeta) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+@container (max-width:760px) {
+  .dz .sf {
+    flex: 0 0 172px !important;
+    width: 172px !important;
+    gap: 8px;
+  }
+  .dz .sf.sfBin {
+    flex: 0 0 44px !important;
+    width: 44px !important;
+  }
+  .dz .blob .deal[data-n] {
+    --w: 29cqi;
+    --lap: -7cqi;
+  }
+  .dz .blob .deal[data-n="1"] {
+    --w: 56cqi;
+  }
+  .dz .blob .deal[data-n="2"] {
+    --w: 37cqi;
+    --lap: -3cqi;
+  }
+  .dz .blob .deal[data-n="4"] {
+    --w: 27cqi;
+    --lap: -12.5cqi;
+  }
+  .dz .blob .deal[data-n="5"] {
+    --w: 26cqi;
+    --lap: -14.5cqi;
+  }
+}
+@media (max-height: 800px) {
+  @container (min-width:761px) {
+    .dz .logo.big {
+      transform: translate(-50%, 6px) scale(0.68);
+    }
+  }
+}
+@container (max-width:760px) {
+  .dz .blob .acts {
+    margin: 8px 6px 0 2px !important;
+  }
+  .dz.sifted:is(.spot, .lights, .waxy) .tl .blob {
+    padding-bottom: 26px !important;
+  }
+}
+/* short laptop windows: the whole composer fits, button included */
+@media (max-height: 800px) {
+  @container (min-width:761px) {
+    .o .snapSection[data-secn="0"] {
+      padding-top: 84px;
+      min-height: 0;
+    }
+    .o .sectionInner {
+      gap: 16px !important;
+    }
+    .o .titleBlock,
+    .o.skPrint .titleBlock {
+      gap: 12px;
+      transform: none;
+    }
+    .o .titleBlock h1,
+    .o.skPrint .titleBlock h1 {
+      font-size: 3.2rem;
+      line-height: 1.25;
+    }
+    .o .titleBlock p,
+    .o.skPrint .titleBlock p {
+      font-size: 1rem;
+    }
+    .o .titleBlock br {
+      display: none;
+    }
+    .o:not(.skPrint) .pen {
+      min-height: 270px;
+      padding-top: 26px;
+      padding-bottom: 12px;
+    }
+    .o:not(.skPrint) .composerWrap .lineDate {
+      top: 27px;
+    }
+    .o .penRow {
+      margin-top: 10px;
+    }
+    .o:not(.skPrint) .pen .deal.small {
+      --w: 112px !important;
+      margin-top: 8px;
+    }
+    .o.skPrint .pen .reel {
+      height: calc(var(--H) * 0.28);
+      max-height: none;
+    }
+    .o.skPrint .pen.pics .grow {
+      min-height: 60px;
+    }
+    .o.skPrint .pen:not(.pics) .grow {
+      min-height: 270px;
+    }
+  }
+}
+.o .menuTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 4px 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  opacity: 0.92;
+}
+.o .menuTop .key {
+  margin-right: 0;
+}
+.dz .postFace,
+.o .faceBig,
+.o .accountAvatarFallback {
+  background: #f6ead8;
+  color: #2a1a14;
+}
+.dz .helloSub {
+  margin-top: 34px;
+  font-size: 15.5px;
+  opacity: 0.8;
+}
+.orig .sideFace {
+  background: #f6ead8;
+  color: #2a1a14;
+}
+.orig.day .sideFace {
+  background: #2a1d27;
+  color: #fff8f2;
+}
+.o .themeGrid {
+  scrollbar-width: none;
+}
+@container (max-width:480px) {
+  .o .themeGrid {
+    max-height: 66cqh;
+    max-height: calc(var(--H) * 0.68);
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "dumps", "fieldPath": "body", "indexes": [] },
+    { "collectionGroup": "dumps", "fieldPath": "photos", "indexes": [] }
+  ]
+}

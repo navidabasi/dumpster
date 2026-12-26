@@ -1,0 +1,319 @@
+/* What the finished app needs on top of the design: page basics, safe areas, messages, small fixes. */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+html {
+  background: #0f0a10;
+  -webkit-text-size-adjust: 100%;
+}
+/* The page is hidden until a remembered theme is on; see src/lib/theme-storage.ts. */
+html[data-booting] body {
+  visibility: hidden;
+}
+html[data-booting] * {
+  transition: none !important;
+}
+.dz {
+  --H: 100dvh;
+  position: relative;
+  width: 100%;
+  height: var(--H);
+  min-height: 640px;
+  /* clip, not hidden: things wait just outside the edges, and focusing one must not scroll the app */
+  overflow: clip;
+  isolation: isolate;
+  color: var(--out);
+  transition: background 0.6s;
+}
+.dz .stageCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.6s;
+}
+.dz [tabindex="-1"] {
+  outline: none;
+}
+.dz button:disabled,
+.dz input:disabled {
+  cursor: default;
+}
+
+/* ---- the little drawings in the theme picker */
+.dz .themePicture {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+}
+.dz .themePicture i {
+  position: absolute;
+}
+
+/* ---- faces */
+.dz .facePic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.dz .sideName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- calendar: the dimming sits with the page it dims, so the month picker stays above it */
+.o .wrapper {
+  position: relative;
+  min-height: calc(var(--H) - 120px);
+}
+.o .pickerBackdrop {
+  inset: -80px -24px -40px;
+}
+
+/* ---- photo viewer */
+.dz .vwash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.dz .vsoil {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 172px;
+  background: #a5475a;
+}
+.dz .vclose {
+  position: absolute;
+  z-index: 31;
+  right: 28px;
+  top: 18px;
+}
+
+/* ---- the file button in the profile */
+.dz .fileKey input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 0;
+  cursor: pointer;
+}
+.dz .fileKey:focus-within {
+  outline: 3px solid #8ceacb;
+  outline-offset: 1px;
+}
+.o .profileForm {
+  display: grid;
+  gap: 12px;
+}
+
+/* ---- signing up: what the drawing leaves out */
+.dz :is(.gBtn, .gateGo):disabled {
+  opacity: 0.6;
+}
+.dz :is(.gBtn, .gateGo)[aria-busy="true"] {
+  opacity: 1;
+  animation: gateBusy 1.2s ease-in-out infinite;
+}
+@keyframes gateBusy {
+  50% {
+    opacity: 0.55;
+  }
+}
+.dz .gateWord {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  opacity: 0.86;
+}
+.dz .gateSwap + .gateSwap {
+  margin-top: -8px;
+}
+/* ---- one short message at the bottom */
+.dz .toastAt {
+  position: absolute;
+  z-index: 50;
+  left: 16px;
+  right: 16px;
+  bottom: calc(28px + var(--sab));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.dz .toast {
+  margin: 0;
+  max-width: 460px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #1d1218;
+  color: #fefef2;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  animation: dzin1 0.35s ease-out;
+}
+
+/* ---- built without keys */
+.dz .unplugged {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #0f0a10;
+  color: #fefef2;
+  text-align: center;
+}
+.dz .unplugged > div {
+  max-width: 420px;
+}
+.dz .unplugged .script {
+  margin: 0;
+  font-size: 72px;
+  line-height: 1.3;
+}
+.dz .unplugged h1 {
+  margin: 26px 0 0;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.dz .unplugged p:last-child {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+/* ---- a long dump in spotlight, lights on, wax and landfill scrolls inside its shape.
+   --room is what everything around the words needs. */
+.dz :is(.curBody, .dugBody) {
+  --room: 500px;
+  max-height: max(130px, calc(var(--H) - var(--room) - var(--sat) - var(--sab)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 40%, transparent) transparent;
+}
+.dz :is(.curBody, .dugBody):has(+ .deal) {
+  --room: 700px;
+}
+.dz .dugBody {
+  --room: 420px;
+}
+.dz .dugBody:has(+ .deal) {
+  --room: 640px;
+}
+@container (max-width: 760px) {
+  .dz :is(.curBody, .dugBody) {
+    --room: 500px;
+  }
+  .dz :is(.curBody, .dugBody):has(+ .deal) {
+    --room: 640px;
+  }
+}
+
+/* ---- the profile dialog of the default theme: its labels, face and button were cream on cream */
+.o .modalCard .fieldLabel {
+  color: rgba(47, 39, 43, 0.74);
+}
+.o .modalCard :is(.faceBig, .sheetGo) {
+  background: #2f272b;
+  color: #fdf8ee;
+}
+.o .modalCard .sheetGo:hover:not(:disabled) {
+  background: #4a3f44;
+}
+
+/* ---- the notch and the home bar (the default theme's header and page have theirs in light.css) */
+.dz .glowShell {
+  inset: var(--sat) 0 var(--sab);
+}
+.dz :is(.gateX, .vclose, .vbin, .sift) {
+  margin-top: var(--sat);
+}
+.o .calScroll,
+.dz .gateIn {
+  border: 0 solid transparent;
+  border-top-width: var(--sat);
+  border-bottom-width: var(--sab);
+}
+.dz .sideIn {
+  padding-top: calc(12px + var(--sat));
+  padding-bottom: calc(22px + var(--sab));
+}
+.dz .vdock {
+  bottom: var(--sab);
+}
+@container (max-width: 760px) {
+  .dz .tabs {
+    /* the bar's colour goes on under the home bar */
+    box-shadow: 0 var(--sab) 0 var(--bar);
+  }
+  /* messages stay clear of the tabs */
+  .dz:not(.orig) .toastAt {
+    bottom: calc(86px + var(--sab));
+  }
+}
+
+/* ---- touch */
+@container (max-width: 480px) {
+  /* scroll with one finger, zoom with two */
+  .o .snapScroller {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+@supports (-webkit-touch-callout: none) {
+  /* iPhones zoom the page when a field has smaller words than this */
+  .dz input[type="date"] {
+    font-size: 16px !important;
+  }
+}
+
+/* ---- the page for wrong addresses */
+.lost {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  color: #fefef2;
+  font-family: "Inter Variable", Inter, "Avenir Next", "Segoe UI", sans-serif;
+  text-align: center;
+}
+.lostLogo {
+  margin: 0;
+  font-family: var(--script), "Segoe Script", cursive;
+  font-size: 72px;
+  line-height: 1.3;
+}
+.lost h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+.lost a {
+  color: inherit;
+  text-underline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dz * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

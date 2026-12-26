@@ -1,0 +1,126 @@
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
+
+/** What local mode has stored, straight from the browser's database. */
+export type Stored = {
+  dumps: {
+    id: string;
+    body: string;
+    date: string;
+    fav: boolean;
+    folderId: string | null;
+    photos: { path: string }[];
+  }[];
+  folders: { id: string; name: string }[];
+  files: string[];
+};
+
+export const PASSWORD = "a long password";
+
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+  "base64",
+);
+export const picture = (name: string) => ({ name, mimeType: "image/png", buffer: PIXEL });
+
+export class App {
+  constructor(readonly page: Page) {}
+
+  readonly box = this.page.getByLabel("what's on your mind?");
+  readonly gate = this.page.getByRole("dialog", { name: /sign (up|in)/ });
+  /** The dump in the light, in the default theme. */
+  readonly lit = this.page.locator('[data-on="1"] .timelineCard');
+  readonly sheet = this.page.getByRole("dialog");
+  readonly filters = this.page.getByRole("navigation", { name: "Show in the timeline" });
+
+  async open(): Promise<void> {
+    await this.page.goto("/");
+    await expect(this.page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+    await expect(this.page.locator(".signUp, .signUpB, .accountAvatar, .face").first()).toBeAttached();
+  }
+
+  /** The dump button of whatever theme is on. */
+  readonly dumpButton: Locator = this.page.locator(".pen .dumpIt, .write .dumpb");
+
+  async dump(text: string): Promise<void> {
+    await this.box.fill(text);
+    await this.dumpButton.click();
+  }
+
+  async signUp(email = "mia@example.com"): Promise<void> {
+    await this.gate.getByLabel("Email").fill(email);
+    await this.gate.getByLabel(/^Password/).fill(PASSWORD);
+    await this.gate.getByRole("button", { name: "create account" }).click();
+    await expect(this.gate).toBeHidden({ timeout: 15_000 });
+  }
+
+  /** From the menu, which is a dropdown or slides in from the side. */
+  async menu(name: string): Promise<void> {
+    await this.page.getByRole("button", { name: "Menu", exact: true }).click();
+    await this.page.locator(".menuItem:visible, .side.open .sideRow:visible").filter({ hasText: name }).first().click();
+  }
+
+  async pickTheme(name: string): Promise<void> {
+    await this.page.getByRole("button", { name: "Menu", exact: true }).click();
+    await this.page.locator(".menuTop .key:visible, .side.open .sideKeys .key:visible").first().click();
+    await this.sheet.getByRole("button", { name, exact: true }).click();
+    await this.page.keyboard.press("Escape");
+    await expect(this.sheet).toHaveCount(0);
+  }
+
+  /** Signs up and puts dumps in, dated today unless given a day. The first one ends up newest. */
+  async withDumps(...bodies: (string | [body: string, date: string])[]): Promise<void> {
+    await this.open();
+    await this.page.getByRole("button", { name: "sign up" }).first().click();
+    await this.signUp();
+    await this.page.evaluate(async (list) => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const request = indexedDB.open("dumpster-local");
+        request.onsuccess = () => resolve(request.result);
+      });
+      const tx = db.transaction("dumps", "readwrite");
+      list.forEach((item, k) => {
+        const [body, date] = typeof item === "string" ? [item, new Date().toLocaleDateString("en-CA")] : item;
+        const dump = { id: `d${k}`, uid: "local-mia@example.com", body, date, fav: false, folderId: null, photos: [] };
+        tx.objectStore("dumps").put({ ...dump, createdAt: 1000 - k });
+      });
+      await new Promise((resolve) => (tx.oncomplete = resolve));
+      db.close();
+    }, bodies);
+    await this.open();
+    await expect(this.page.locator(".accountAvatar, .face").first()).toBeVisible();
+  }
+
+  async stored(): Promise<Stored> {
+    return this.page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const request = indexedDB.open("dumpster-local");
+        request.onsuccess = () => resolve(request.result);
+      });
+      const get = <T>(request: IDBRequest<T>) =>
+        new Promise<T>((resolve) => (request.onsuccess = () => resolve(request.result)));
+      const store = (name: string) => db.transaction(name).objectStore(name);
+      const [dumps, folders, files] = await Promise.all([
+        get(store("dumps").getAll()),
+        get(store("folders").getAll()),
+        get(store("files").getAllKeys()),
+      ]);
+      db.close();
+      return { dumps, folders, files: files.map(String) };
+    });
+  }
+}
+
+/** Every test also fails if the page logs an error, which includes anything the security policy blocks. */
+export const test = base.extend<{ app: App }>({
+  app: async ({ page }, run) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await run(new App(page));
+    expect(errors).toEqual([]);
+  },
+});
+
+export { expect };

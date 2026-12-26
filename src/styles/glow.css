@@ -1,0 +1,557 @@
+/* Layout of spotlight, lights on, wax and landfill. Their colours come from src/lib/themes.ts. */
+.dz .glowShell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- header */
+.dz .top {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  box-sizing: border-box;
+  height: 72px;
+  padding: 14px 28px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.dz .top > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dz .top > .topLeft {
+  gap: 22px;
+}
+.dz .face {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--btnInk);
+  font-size: 17px;
+  font-weight: 800;
+}
+.dz .topKey {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.dz .themeDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--out);
+  box-sizing: border-box;
+}
+
+/* ---- writing, and one dump at a time */
+.dz .stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dz .blob {
+  --lh: calc(var(--fs) * var(--lead));
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 46px 112px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--ink);
+}
+.dz .write {
+  width: min(920px, 100%);
+  flex: 0 0 auto;
+  padding: 62px 112px 48px;
+  justify-content: flex-start;
+  gap: 12px;
+  transition: min-height 0.5s;
+}
+.dz .writeLabel {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.dz .tw textarea {
+  width: 100%;
+}
+.dz .writeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dz .writeKeys {
+  margin-left: -11px;
+}
+.dz .write .pill {
+  min-width: 138px;
+}
+.dz .pool {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 108px;
+  box-sizing: border-box;
+  padding: 14px 24px 0;
+  color: var(--ink);
+  text-align: center;
+}
+.dz .pool .script {
+  display: block;
+  font-size: 32px;
+  line-height: 1.4;
+}
+.dz .pool .words {
+  display: block;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dz .tl {
+  width: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.dz .pv,
+.dz .later {
+  min-height: 52px;
+  padding: 0 60px 0 112px;
+  text-align: left;
+  font-size: 19px;
+  color: var(--outSoft);
+}
+.dz .later {
+  font-weight: 600;
+}
+.dz .rail {
+  width: 3px;
+  height: 22px;
+  margin-left: 128px;
+  background: var(--out);
+}
+.dz .rail.low {
+  margin: 10px 0 0 128px;
+}
+.dz .curDate {
+  display: block;
+  font-size: 60px;
+  line-height: 1.25;
+}
+.dz .curBody {
+  margin: 2px 0 0;
+  white-space: pre-line;
+  text-wrap: pretty;
+  line-height: 1.32;
+  font-size: var(--fs);
+  overflow-wrap: break-word;
+}
+.dz .acts {
+  margin: 10px 0 0 -11px;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dz .editForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.dz .editForm textarea {
+  height: 190px;
+  width: 100%;
+  font-size: 25px;
+  line-height: 1.32;
+}
+.dz .editRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-left: -11px;
+}
+.dz .nx {
+  box-sizing: border-box;
+  max-width: 100%;
+  text-align: left;
+}
+.dz .nx > span {
+  display: block;
+}
+.dz .nx .script {
+  display: block;
+  font-size: 38px;
+  line-height: 1.3;
+}
+.dz .nx .cut {
+  display: block;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+/* ---- landfill */
+.dz .sun {
+  position: absolute;
+  right: 110px;
+  top: 300px;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  background: #f2776b;
+}
+.dz .gull {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 84px;
+  height: 37px;
+}
+.dz .layers {
+  position: relative;
+  z-index: 3;
+  flex: none;
+}
+.dz .layers.dig {
+  flex: 1 0 auto;
+  margin-top: 66px;
+}
+.dz .lay {
+  position: relative;
+}
+.dz .edge {
+  position: absolute;
+  left: 0;
+  top: -42px;
+  width: 100%;
+  height: 80px;
+  display: block;
+  pointer-events: none;
+}
+.dz .layPhoto {
+  position: absolute;
+  top: -16px;
+  width: 160px;
+  height: 128px;
+  object-fit: cover;
+  border: 6px solid #fffdf6;
+  border-bottom-width: 18px;
+  box-sizing: border-box;
+}
+.dz .lrow {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 130px minmax(0, 900px);
+  align-items: center;
+  text-align: left;
+}
+.dz .lrow > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 21px;
+  font-weight: 600;
+}
+.dz .lrow > span:first-child {
+  font-size: 19px;
+  font-weight: 700;
+}
+.dz .dug {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 380px;
+  padding: 24px 48px 40px;
+  display: grid;
+  align-items: center;
+}
+.dz .dugIn {
+  width: min(760px, 100%);
+}
+.dz .dug h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 700;
+}
+.dz .dugBody {
+  margin: 8px 0 0;
+  white-space: pre-line;
+  text-wrap: pretty;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+}
+.dz .dug .editForm textarea {
+  height: 180px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.18;
+}
+
+/* ---- month */
+.dz .mo {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 14px 32px 34px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 52px;
+}
+.dz .mleft {
+  flex: 1 1 330px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+.dz .mname {
+  margin: 0;
+  font-size: 98px;
+  line-height: 1.22;
+}
+.dz .mkeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 22px;
+}
+.dz .mkeys .keys {
+  margin-left: -12px;
+}
+.dz .mkeys .binGo {
+  margin-left: 28px;
+}
+.dz .said {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 340px;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink);
+}
+.dz .saidDay {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.dz .saidBody {
+  margin: 6px 0 0;
+  font-size: clamp(18px, 1.75cqi, 25px);
+  line-height: 1.32;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+.dz .saidKeys {
+  margin: 6px 0 0 -11px;
+}
+.dz .mgrid {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dz .week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--outSoft);
+}
+.dz .days {
+  --cs: 1;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+.dz .day0 {
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+.dz .dayWax {
+  --at: calc(50% - var(--dw) * var(--cs) / 2);
+  position: absolute;
+  left: var(--at);
+  top: var(--at);
+  width: calc(var(--dw) * var(--cs));
+  height: calc(var(--dw) * var(--cs));
+}
+.dz .dayFill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transition: height 0.5s;
+}
+.dz .dayPic {
+  position: absolute;
+  right: 8%;
+  bottom: 8%;
+  width: 32%;
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+  border: 2px solid #fffdf6;
+  border-bottom-width: 5px;
+  box-sizing: border-box;
+  transform: rotate(6deg);
+}
+.dz .dayNum {
+  position: relative;
+  padding: 0 3px;
+  border-bottom: 3px solid transparent;
+}
+
+/* ---- dialogs */
+.dz .glowBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  padding: 0 16px 24px;
+  display: flex;
+  justify-content: center;
+  background: rgba(18, 8, 18, 0.55);
+}
+.dz .sheet {
+  --goBg: var(--pInk);
+  --goInk: var(--panel);
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: auto;
+  padding: 30px 32px;
+  border-radius: 34px;
+  background: var(--panel);
+  color: var(--pInk);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dz .sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dz .sheetHead h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.dz .sheetHead .key {
+  margin-right: -11px;
+}
+.dz .sheetWords {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.45;
+}
+.dz .lookGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr));
+  gap: 20px 18px;
+}
+.dz .lookPick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  font-size: 18px;
+  font-weight: 700;
+}
+.dz .glowSearch {
+  flex: none;
+  height: 56px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 20px;
+  border: 2px solid var(--pInk);
+  border-radius: 28px;
+  background: transparent;
+  font-size: 19px;
+  font-weight: 600;
+}
+.dz .found {
+  margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--pSoft);
+}
+.dz .unfold .found {
+  padding-top: 2px;
+}
+.dz .foundRow {
+  width: 100%;
+  padding: 9px 0;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dz .foundRow > span:first-child {
+  color: var(--pSoft);
+}
+.dz .sheet .faceRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dz .sheetFace {
+  width: 64px;
+  height: 64px;
+  font-size: 26px;
+  margin-right: 8px;
+}
+.dz .glowForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dz .glowForm .found {
+  margin: 0;
+}
+.dz .glowForm .pill {
+  align-self: flex-start;
+}
