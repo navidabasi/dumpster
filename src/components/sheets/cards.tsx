@@ -260,9 +260,17 @@ function useFirstChoice(): void {
 }
 
 /** A question before something goes, with the thing itself in view. */
+/** Until it can be read, a question takes no yes: it glides in under the finger that just pressed a bin. */
+const READ = 600;
+
 function Confirm() {
   const question = useApp((s) => s.ask);
   const t = useWords();
+  const [read, setRead] = useState<typeof question>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setRead(question), READ);
+    return () => clearTimeout(timer);
+  }, [question]);
   if (!question) return null;
   const { dump, photo = dump?.photos[0], icon = "trash" } = question;
   const count = dump && !question.photo ? dump.photos.length : 0;
@@ -286,7 +294,7 @@ function Confirm() {
         <button type="button" className="riseGo quiet" onClick={closeSheet}>
           {question.no ?? t.ask.keep}
         </button>
-        <button type="button" className="riseGo red" onClick={question.yes}>
+        <button type="button" className="riseGo red" disabled={read !== question} onClick={question.yes}>
           <Icon name={icon} size={20} />
           {question.label}
         </button>
@@ -306,6 +314,9 @@ function Folders() {
   );
 }
 
+/** The tap gives the box its focus, but the keyboard waits until rise-card.tsx has the card almost up. */
+const holdKeyboard = (box: HTMLInputElement | null) => box?.setAttribute("inputmode", "none");
+
 function Search() {
   const { query, words, short, count, hits, open } = useSearch();
   const { close, dates, dumps, search: t } = useWords();
@@ -316,6 +327,7 @@ function Search() {
           <Icon name="search" size={20} />
           <input
             data-first
+            ref={holdKeyboard}
             type="text"
             enterKeyHint="search"
             placeholder={t.hint}

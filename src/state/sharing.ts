@@ -31,6 +31,21 @@ export async function turnLink(dump: Dump, on: boolean): Promise<string | null> 
   }
 }
 
+export function askTurnOff(dump: Dump): void {
+  const t = wordsNow().link;
+  ask({
+    title: t.offAsk,
+    body: t.offBody,
+    label: t.offYes,
+    icon: "x",
+    back: "link",
+    yes: () => {
+      setState({ sheet: "link", about: dump.id });
+      void turnLink(dump, false).then((trouble) => trouble && say(trouble));
+    },
+  });
+}
+
 // ---- a folder with others in it
 
 export const nameOf = ({ name }: Person): string => name || wordsNow().people.someone;

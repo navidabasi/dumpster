@@ -825,38 +825,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.58),
     inset 0 -1px 0 rgba(255, 255, 255, 0.1);
 }
-.o .gridCardSelected {
-  border-color: rgba(244, 214, 139, 0.55);
-  box-shadow:
-    0 0 0 2px rgba(244, 214, 139, 0.22),
-    0 22px 44px rgba(13, 6, 20, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-.o .gridCardSelected::after {
-  opacity: 0.5;
-  background: radial-gradient(ellipse 100% 100% at 50% 0%, rgba(255, 255, 255, 0.07) 0%, transparent 80%);
-}
-.o .checkbox {
-  position: absolute;
-  top: 12px;
-  inset-inline-end: 12px;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  background: rgba(0, 0, 0, 0.3);
-  display: grid;
-  place-items: center;
-  transition:
-    border-color 140ms ease,
-    background 140ms ease;
-  z-index: 3;
-}
-.o .checkboxChecked {
-  background: rgba(255, 255, 255, 0.9);
-  border-color: rgba(255, 255, 255, 0.9);
-  color: #1a1020;
-}
 .o .cardDeleteButton {
   position: absolute;
   top: 12px;
@@ -927,11 +895,6 @@
   justify-content: space-between;
   gap: 12px;
 }
-.o .topRowRight {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 @media (max-width: 480px) {
   .o .overlay {
     padding: calc(100px + var(--sat)) 10px 30px;
@@ -966,10 +929,6 @@
   .o .topRow {
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .o .topRowRight {
-    flex-wrap: wrap;
-    gap: 6px;
   }
   .o .cardDeleteButton {
     display: none;

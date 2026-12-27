@@ -140,7 +140,10 @@ test("search opens with the keyboard, finds words and goes there", async ({ app,
   await page.keyboard.press("Control+k");
   const field = app.sheet.getByLabel("Search dumps");
   await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("inputmode", "none"); // no keyboard while the card moves
   await page.waitForTimeout(700); // the card is up
+  await expect(field).not.toHaveAttribute("inputmode");
+  await expect(field).toBeFocused();
   const top = (await field.boundingBox())?.y;
   expect(top).toBeLessThan(900);
   await field.fill("CANAL");
@@ -160,7 +163,7 @@ test("search opens with the keyboard, finds words and goes there", async ({ app,
   await expect(app.lit).toContainText("the canal at dusk");
 });
 
-test("the calendar changes months, selects several and deletes them", async ({ app, page }) => {
+test("the calendar opens on today, changes months, and deletes after asking", async ({ app, page }) => {
   const year = new Date().getFullYear();
   await app.withDumps(
     "now",
@@ -178,17 +181,33 @@ test("the calendar changes months, selects several and deletes them", async ({ a
   await expect(calendar).toContainText("3 dumps");
   await expect(calendar.getByRole("button", { name: "Previous month" })).toBeDisabled();
 
-  await calendar.getByRole("button", { name: "Select dumps" }).click();
-  await calendar.getByRole("button", { name: "Select jun 3" }).click();
-  await calendar.getByRole("button", { name: "Select jun 20" }).click();
-  await expect(calendar).toContainText("2 selected");
-  await calendar.getByRole("button", { name: "Delete the selected dumps" }).click();
-  await app.sheet.getByRole("button", { name: "delete them" }).click();
-  await expect(calendar).toContainText("1 dump");
-  expect((await app.stored()).dumps.map((dump) => dump.body).sort()).toEqual(["june three", "now"]);
+  await calendar.locator(".gridCard", { hasText: "june two" }).getByRole("button", { name: "Delete dump" }).click();
+  await expect(app.sheet).toContainText("delete this dump?");
+  await app.sheet.getByRole("button", { name: "delete", exact: true }).click();
+  await expect(calendar).toContainText("2 dumps");
+  expect((await app.stored()).dumps.map((dump) => dump.body).sort()).toEqual(["june one", "june three", "now"]);
 
   await calendar.getByRole("button", { name: "Open jun 21" }).click();
   await expect(app.lit).toContainText("june three");
+  await app.tab("month");
+  const now = new Date().toLocaleDateString("en", { month: "long" });
+  await expect(calendar.getByRole("button", { name: now, exact: true })).toBeVisible();
+});
+
+test("a hasty second tap on a bin deletes nothing", async ({ app, page }) => {
+  await app.withDumps("one");
+  await app.menu("folders");
+  for (const name of ["a", "b", "c", "d", "e", "f"]) {
+    await page.getByLabel("New folder name").fill(name);
+    await page.keyboard.press("Enter");
+  }
+  await app.sheet.getByRole("button", { name: "Delete the folder f" }).click();
+  // wherever it is while the card still moves
+  await page.evaluate(() => document.querySelector<HTMLElement>(".riseGo.red")!.click());
+  await expect(app.sheet).toContainText("the dumps inside stay in your timeline.");
+  expect((await app.stored()).folders).toHaveLength(6);
+  await app.sheet.getByRole("button", { name: "delete folder" }).click();
+  await expect.poll(async () => (await app.stored()).folders.length).toBe(5);
 });
 
 test("a long timeline only draws what is near", async ({ app, page }) => {

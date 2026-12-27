@@ -254,8 +254,6 @@ function leave(keep = false): void {
     filing: null,
     photo: null,
     from: null,
-    selecting: false,
-    chosen: {},
     notice: "",
   });
   rig.section = 0;

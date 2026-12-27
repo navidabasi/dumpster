@@ -58,6 +58,24 @@ go to a pretend bucket on your computer.
 
 On the free plan Supabase keeps no backups, and pauses a project nobody has used for a week.
 
+### Send the emails from another address
+
+The address lives only in Supabase, so there is nothing to build or publish.
+
+1. Get the new sender ready. Another Gmail address: 2-Step Verification and an app password, as in step 6.
+   A mail service with your own domain: prove there that the domain is yours, and copy its host, port,
+   username and password.
+2. **Authentication > Emails > SMTP Settings**: change the sender address, username and password together, and
+   the host and port if it isn't Gmail. Then **Save changes**. Leave **Enable custom SMTP** on: without it the
+   emails only reach your Supabase team again, with Supabase's own texts.
+3. Under **Templates**, check that the two links from step 6 are still there.
+4. Ask for a new password on the site, with an account of yours. The email should come from the new address,
+   and its link should work. Look in spam too.
+5. Only then delete the old [app password](https://myaccount.google.com/apppasswords).
+
+If the emails stop one day: changing a Google account's password also ends its app passwords. Make a new one
+and paste it in SMTP Settings. Never put it in this folder.
+
 ## Put it on Cloudflare
 
 First make the place for the photos: **Storage & databases > R2 > Overview**, go through the checkout

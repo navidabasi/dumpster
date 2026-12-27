@@ -3,13 +3,11 @@ import type { Dump } from "@/data/types";
 import { isoDay } from "@/lib/dates";
 import { cut, dirOf } from "@/lib/text";
 import type { Theme, ThemeName } from "@/lib/themes";
-import { askDeleteDays } from "@/state/dumps";
 import { useWords } from "@/state/lang";
 import { go, showDump, showMonth } from "@/state/nav";
-import { setState, useApp } from "@/state/store";
+import { useApp } from "@/state/store";
 import { Heart, Key } from "../buttons";
 import { Icon } from "../icon";
-import { toggleSelecting } from "../light/calendar";
 import { Pic } from "../photos";
 import { useSwap } from "./entry";
 import { Jelly } from "./write";
@@ -19,8 +17,6 @@ export function GlowMonth({ theme }: { theme: Theme }) {
   const dumps = useApp((s) => s.dumps);
   const [year, month] = useApp((s) => s.ym);
   const pickDay = useApp((s) => s.pickDay);
-  const selecting = useApp((s) => s.selecting);
-  const chosen = useApp((s) => s.chosen);
   const name = useApp((s) => s.theme);
   const hidden = useApp((s) => s.photo !== null || s.gate !== null);
   const swap = useSwap();
@@ -37,8 +33,8 @@ export function GlowMonth({ theme }: { theme: Theme }) {
   const blanks = (first.getDay() - dates.weekStart + 7) % 7;
   const dayAt = (k: number): Date => new Date(first.getFullYear(), first.getMonth(), first.getDate() + k);
   const total = [31, 30, 29, 28].find((k) => dates.calendar.split(dayAt(k - 1))[1] === month)!;
-  const picked = Object.keys(chosen).filter((day) => chosen[day] && byDay.has(day));
   const said = byDay.get(pickDay)?.[0];
+  const wrote = Array.from({ length: total }, (_, k) => isoDay(dayAt(k))).some((day) => byDay.has(day));
   const monthName = (by: number): string => dates.months[(month + by + 12) % 12];
 
   return (
@@ -50,26 +46,7 @@ export function GlowMonth({ theme }: { theme: Theme }) {
             <span className="keys">
               <Key label={t.backTo(monthName(-1))} icon="left" size={24} onClick={() => showMonth(year, month - 1)} />
               <Key label={t.onTo(monthName(1))} icon="right" size={24} onClick={() => showMonth(year, month + 1)} />
-              <Key
-                label={selecting ? t.stop : t.selectDays}
-                icon={selecting ? "x" : "select"}
-                size={24}
-                aria-pressed={selecting}
-                onClick={toggleSelecting}
-              />
             </span>
-            {picked.length ? (
-              <button
-                type="button"
-                className="binGo"
-                onClick={() => askDeleteDays(picked)}
-                aria-label={t.deleteDays(picked.length)}
-                title={t.deleteDays(picked.length)}
-              >
-                <Icon name="trash" size={20} />
-                {num(picked.length)}
-              </button>
-            ) : null}
           </div>
         </div>
         <div
@@ -83,7 +60,7 @@ export function GlowMonth({ theme }: { theme: Theme }) {
           <div className={swap}>
             <p className="saidDay">{dates.weekday(pickDay)}</p>
             <p className="words saidBody" dir={dirOf(said?.body ?? "")}>
-              {said ? cut(said.body, 130) : t.nothing}
+              {said ? cut(said.body, 130) : wrote ? t.nothingOn : t.nothing}
             </p>
             {said ? (
               <span className="keys saidKeys">
@@ -106,7 +83,7 @@ export function GlowMonth({ theme }: { theme: Theme }) {
           ))}
           {Array.from({ length: total }, (_, k) => {
             const key = isoDay(dayAt(k));
-            const on = selecting ? chosen[key] === true : pickDay === key;
+            const on = pickDay === key;
             return (
               <Day
                 key={key}
@@ -117,9 +94,7 @@ export function GlowMonth({ theme }: { theme: Theme }) {
                 on={on}
                 look={dayLook(name, theme, byDay.get(key), on)}
                 onClick={() => {
-                  if (!byDay.has(key)) return;
-                  if (selecting) setState((s) => ({ chosen: { ...s.chosen, [key]: !on } }));
-                  else go({ pickDay: key });
+                  if (byDay.has(key)) go({ pickDay: key });
                 }}
               />
             );

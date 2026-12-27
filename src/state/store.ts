@@ -138,9 +138,6 @@ export type State = {
   /** Year and month (from 0) the calendar shows, in the calendar of the language. */
   ym: readonly [number, number];
   pickDay: string;
-  selecting: boolean;
-  /** Ticked dump ids in the theatre themes, ticked days in the others. */
-  chosen: Record<string, boolean>;
 
   /** The photo open in the viewer. */
   photo: number | null;
@@ -201,8 +198,6 @@ const initial: State = {
   filing: null,
   ym: [now.getFullYear(), now.getMonth()],
   pickDay: isoDay(now),
-  selecting: false,
-  chosen: {},
   photo: null,
   zoomed: false,
   leaving: false,

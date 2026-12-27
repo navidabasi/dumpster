@@ -14,7 +14,7 @@ function paint(name: ThemeName): void {
 
 /** Only for this visit: someone else's dump comes in the theme they wrote it in. */
 export function wear(name: ThemeName): void {
-  setState({ theme: name, selecting: false, chosen: {}, edit: null, pop: null });
+  setState({ theme: name, edit: null, pop: null });
   paint(name);
 }
 

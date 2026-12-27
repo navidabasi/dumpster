@@ -177,17 +177,14 @@ export async function keepCopy({ body, date, photos }: Dump): Promise<void> {
 
 // ---- throwing away
 
-function remove(dumps: Dump[]): void {
+function remove(dump: Dump): void {
   const s = getState();
   if (!s.account) return;
-  const ids = dumps.map((dump) => dump.id);
-  const left = shown(s).filter((dump) => !ids.includes(dump.id));
-  make({ do: "delete", ids });
+  const left = shown(s).filter(({ id }) => id !== dump.id);
+  make({ do: "delete", ids: [dump.id] });
   setState({
     i: Math.max(0, Math.min(s.i, left.length - 1)),
     edit: null,
-    chosen: {},
-    selecting: false,
     sheet: null,
     flip: s.flip + 1,
   });
@@ -200,27 +197,7 @@ export function askDelete(dump: Dump): void {
     body: dump.photos.length ? t.dumpGoesWithPhotos : t.dumpGoes,
     label: t.delete,
     dump,
-    yes: () => remove([dump]),
-  });
-}
-
-export function askDeleteMany(dumps: Dump[]): void {
-  const t = wordsNow().ask;
-  ask({
-    title: t.dumps(dumps.length),
-    body: t.dumpsGo,
-    label: t.deleteThem(dumps.length),
-    yes: () => remove(dumps),
-  });
-}
-
-export function askDeleteDays(days: string[]): void {
-  const t = wordsNow().ask;
-  ask({
-    title: t.days,
-    body: t.daysGo(days.length),
-    label: t.delete,
-    yes: () => remove(getState().dumps.filter((dump) => days.includes(dump.date))),
+    yes: () => remove(dump),
   });
 }
 

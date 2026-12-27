@@ -1,8 +1,8 @@
 import { askBio, fits, makeBio, newLock, readLock, writeLock } from "@/lib/lock";
 import { getState, setState } from "./store";
 
-/** Someone who only looks something up in another app doesn't have to unlock again. */
-const AWAY = 60_000;
+/** On some phones choosing a photo is another app. Whoever comes back from it this soon goes on where they were. */
+const CHOOSING = 60_000;
 
 const page = (): DOMStringMap => document.documentElement.dataset;
 const isVisitor = (): boolean => location.hash.startsWith("#see=");
@@ -11,19 +11,40 @@ const isVisitor = (): boolean => location.hash.startsWith("#see=");
 export function restoreLock(): () => void {
   const lock = isVisitor() ? null : readLock();
   setState({ lock: lock && { bio: Boolean(lock.bio) }, locked: lock !== null });
-  let left = 0;
-  // covered as soon as it is out of sight: phones take a picture then, for the list of open apps
+  let choosing = false;
+  /** When it went out of sight. */
+  let left: number | null = null;
+  const onPress = ({ target }: Event) => {
+    choosing = target instanceof HTMLInputElement && target.type === "file";
+  };
+  const onChosen = () => {
+    choosing = false;
+  };
   const onLook = () => {
     const { lock: on, locked } = getState();
+    const since = left;
+    left = document.hidden ? Date.now() : null;
     if (!on || locked) return;
     if (document.hidden) {
-      left = Date.now();
-      page().locked = "1";
-    } else if (Date.now() - left > AWAY) shut();
+      // shut on the way out: phones take a picture then, for the list of open apps
+      if (choosing) page().locked = "1";
+      else shut();
+      return;
+    }
+    // no `since`: an iPhone may stop the app before it hears that it is leaving, and say so afterwards
+    if (since === null || (choosing && Date.now() - since > CHOOSING)) shut();
     else delete page().locked;
   };
   document.addEventListener("visibilitychange", onLook);
-  return () => document.removeEventListener("visibilitychange", onLook);
+  document.addEventListener("click", onPress, true);
+  document.addEventListener("change", onChosen, true);
+  document.addEventListener("cancel", onChosen, true);
+  return () => {
+    document.removeEventListener("visibilitychange", onLook);
+    document.removeEventListener("click", onPress, true);
+    document.removeEventListener("change", onChosen, true);
+    document.removeEventListener("cancel", onChosen, true);
+  };
 }
 
 function shut(): void {

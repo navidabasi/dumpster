@@ -1,4 +1,4 @@
-import { monthSpan } from "@/lib/dates";
+import { isoDay, monthSpan } from "@/lib/dates";
 import { wordsNow } from "./lang";
 import { afterMove, beforeMove } from "./motion";
 import { calm, find, frame, rig } from "./rig";
@@ -142,36 +142,32 @@ export function settle(s: State): void {
 
 // ---- places to go
 
-const CALM_PLACE = { pop: null, selecting: false, chosen: {} } satisfies Partial<State>;
-
 export function goWrite(): void {
-  go({ view: "write", ...CALM_PLACE });
+  go({ view: "write", pop: null });
 }
 
 export function goTimeline(): void {
   const s = getState();
-  go({ view: "timeline", sift: null, i: !s.sift && rig.section ? s.i : 0, ...CALM_PLACE });
+  go({ view: "timeline", sift: null, i: !s.sift && rig.section ? s.i : 0, pop: null });
 }
 
 /** The tab: keeps the filter, and goes back up to the newest dump when you are already there. */
 export function tapTimeline(): void {
   const s = getState();
-  go({ view: "timeline", i: s.view === "month" && rig.section ? s.i : 0, ...CALM_PLACE });
+  go({ view: "timeline", i: s.view === "month" && rig.section ? s.i : 0, pop: null });
 }
 
 /** Out of the theatre's calendar, back to wherever the page was. */
 export function leaveCalendar(): void {
   if (getState().sift || rig.section) goTimeline();
-  else go({ view: "write", ...CALM_PLACE });
+  else go({ view: "write", pop: null });
 }
 
-/** The calendar, opened on a day that has something in it if there is one. */
+/** The calendar, always opened on today. */
 export function goMonth(): void {
-  const s = getState();
-  const [from, until] = monthSpan(wordsNow().dates.calendar, ...s.ym);
-  const inside = s.dumps.filter((dump) => dump.date >= from && dump.date < until);
-  const kept = inside.some((dump) => dump.date === s.pickDay);
-  go({ view: "month", pickDay: kept ? s.pickDay : (inside[0]?.date ?? s.pickDay), ...CALM_PLACE });
+  const today = new Date();
+  const [year, month] = wordsNow().dates.calendar.split(today);
+  go({ view: "month", ym: [year, month], pickDay: isoDay(today), pop: null });
 }
 
 export function showMonth(year: number, month: number): void {
@@ -180,7 +176,7 @@ export function showMonth(year: number, month: number): void {
   const pickDay = getState().dumps.find((dump) => dump.date >= from && dump.date < until)?.date ?? from;
   // month 12 is the first of the next year
   const [y, m] = calendar.split(calendar.first(year, month));
-  go({ ym: [y, m], pickDay, ...CALM_PLACE });
+  go({ ym: [y, m], pickDay, pop: null });
 }
 
 export const showDump = (id: string, sift: string | null = null): void => {
@@ -196,8 +192,6 @@ export function showSift(sift: string | null): void {
     i: 0,
     sheet: null,
     pop: null,
-    selecting: false,
-    chosen: {},
   });
 }
 

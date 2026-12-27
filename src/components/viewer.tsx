@@ -55,7 +55,7 @@ export function Viewer({ dump, at, theme }: { dump: Dump; at: number; theme: The
               "--os": from?.scale ?? 0.9,
               zIndex: 9 - Math.abs(o),
               filter: main ? "none" : "brightness(.62)",
-              transform: `translate(calc(-50% + var(--o) * var(--way) * var(--vstep)), calc(-50% + ${Math.abs(o) * 22}px)) rotate(calc(${Math.sign(o) * 6}deg * var(--way))) scale(${main ? 1 : 0.62})`,
+              transform: `translate(calc(var(--o) * var(--way) * var(--vstep)), ${Math.abs(o) * 22}px) rotate(calc(${Math.sign(o) * 6}deg * var(--way))) scale(${main ? 1 : 0.62})`,
             } as CSSProperties;
             return (
               <button

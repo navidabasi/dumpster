@@ -11,7 +11,6 @@ function closeTop(): boolean {
   else if (s.gate) closeGate();
   else if (s.edit) setState({ edit: null });
   else if (s.photo !== null) closePhoto();
-  else if (s.selecting) setState({ selecting: false, chosen: {} });
   else return false;
   return true;
 }

@@ -519,26 +519,6 @@
   }
 }
 
-/* ---- throwing away several days at once */
-.dz .binGo {
-  justify-self: start;
-  height: 48px;
-  padding-block: 0;
-  padding-inline: 16px 20px;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: #b3322a;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-  transition: background 0.2s;
-}
-.dz .binGo:hover {
-  background: #8f241d;
-}
-
 /* ---- signing up: one small column in the light, always in the default theme */
 .dz .gate {
   position: absolute;

@@ -46,6 +46,17 @@ test("a photo can be enlarged bit by bit, and follows the hand one to one", asyn
   await page.waitForTimeout(1000);
   const box = async () => (await photo.boundingBox())!;
 
+  // in the middle by itself: an iPhone may forget to work out again where a transform in percents puts it
+  const place = await page.locator(".vp.main").evaluate((main) => {
+    const [a, b] = [main, main.closest(".vstage")!].map((each) => each.getBoundingClientRect());
+    return {
+      x: a.x + a.width / 2 - b.x - b.width / 2,
+      y: a.y + a.height / 2 - b.y - b.height / 2,
+      percents: main.style.transform.includes("%"),
+    };
+  });
+  expect(place).toEqual({ x: expect.closeTo(0, 0), y: expect.closeTo(0, 0), percents: false });
+
   const widths = [(await box()).width];
   await page.mouse.move(760, 380);
   for (let k = 0; k < 4; k++) {

@@ -104,7 +104,6 @@
 .o .headerCenter {
   z-index: 12;
 }
-.o .gridCard > .checkbox,
 .o .gridCard > .cardDeleteButton {
   position: absolute;
   z-index: 3;
@@ -120,12 +119,6 @@
   align-self: stretch;
   flex: 0 0 auto;
   margin-bottom: auto;
-}
-.o .checkbox svg {
-  opacity: 0;
-}
-.o .checkboxChecked svg {
-  opacity: 1;
 }
 .o .cardDeleteButton:focus-visible {
   opacity: 1;
@@ -337,12 +330,6 @@
 .o.skLight .gridCard:hover .gridCardBody {
   color: #fefef2;
 }
-.o.skLight .gridCardSelected {
-  border-top: 2px solid #ffcf8f;
-}
-.o.skLight .gridCardSelected::before {
-  opacity: 0.75;
-}
 .o.skLight .overlay::before {
   background: radial-gradient(
     circle 460px at var(--cal-mx) var(--cal-my),
@@ -497,21 +484,11 @@
 .o.day.skLight .gridCard:hover .gridCardBody {
   color: #2a1d27;
 }
-.o.day.skLight .gridCard:hover,
-.o.day.skLight .gridCardSelected {
+.o.day.skLight .gridCard:hover {
   border-top-color: #a83a22;
 }
 .o.day.skLight .gridCard::before {
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.4) 55%, transparent);
-}
-.o.day .checkbox {
-  background: rgba(255, 255, 255, 0.6);
-  border-color: rgba(42, 29, 39, 0.45);
-}
-.o.day .checkboxChecked {
-  background: #2a1d27;
-  border-color: #2a1d27;
-  color: #fff;
 }
 .o.day .picker {
   background: #fffaf5;
@@ -660,14 +637,6 @@
   background: rgba(255, 236, 214, 0.9);
   color: #2f2329;
 }
-.o .binMany:hover:not(:disabled) {
-  background: #b3322a;
-  color: #fff;
-}
-.o .binMany:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 .o .gridCardMeta {
   min-height: 40px;
   gap: 4px;
@@ -733,10 +702,6 @@
   background: #b3322a !important;
   color: #fff !important;
   opacity: 1;
-}
-.o.skLight .checkbox {
-  top: 12px;
-  inset-inline-end: 0;
 }
 .o.skLight .cardDeleteButton {
   top: 6px;
@@ -989,19 +954,6 @@ html[dir="rtl"] .o.skPrint .cardDeleteButton ~ .gridCardBody {
 .o.skPrint .gridCard:hover {
   transform: translateY(-6px);
 }
-.o.skPrint .gridCard > .checkbox {
-  top: -9px;
-  inset-inline-end: -9px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid #2f2329;
-  background: #fffdf6;
-  color: #2f2329;
-}
-.o.skPrint .gridCard > .checkboxChecked {
-  background: #ffcf8f;
-}
 .o.skPrint .gridCard > .cardDeleteButton {
   top: 16px;
   inset-inline-end: 16px;
@@ -1010,12 +962,6 @@ html[dir="rtl"] .o.skPrint .cardDeleteButton ~ .gridCardBody {
 }
 .o.skPrint .gridCard > .cardDeleteButton:hover {
   background: #b3322a !important;
-}
-.o.skPrint .gridCardSelected {
-  box-shadow:
-    0 0 0 4px #ffcf8f,
-    0 24px 44px rgba(6, 2, 8, 0.6) !important;
-  z-index: 3;
 }
 /* daylight for all of it */
 .o.day .penRow,

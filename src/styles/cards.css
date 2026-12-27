@@ -267,6 +267,10 @@
 .dz .riseGo:disabled {
   opacity: 0.5;
 }
+/* only for a moment, see READ in cards.tsx */
+.dz .confirmCard .riseGo:disabled {
+  opacity: 1;
+}
 @media (hover: hover) {
   .dz .riseGo:hover {
     filter: brightness(1.08);
@@ -302,6 +306,10 @@
   color: inherit;
   font-size: 17px;
   font-weight: 600;
+}
+/* an iPhone draws the line where the card was a moment ago */
+.dz .riseField input[inputmode="none"] {
+  caret-color: transparent;
 }
 .dz .riseField input::placeholder {
   color: inherit;

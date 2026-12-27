@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { type App, expect, test } from "./app";
+import { type App, expect, picture, test } from "./app";
 
 const CODE = "258036";
 
@@ -75,7 +75,7 @@ test("guessing takes longer and longer, and opening the app again doesn't help",
   await expect(lock(page)).toBeVisible();
 });
 
-test("it shuts after a minute away, and shows nothing while it is out of sight", async ({ app, page }) => {
+test("it shuts as soon as it is out of sight, but choosing a photo is no reason to", async ({ app, page }) => {
   await withoutFace(page);
   await app.withDumps("nobody may read this");
   await putLockOn({ app, page });
@@ -93,12 +93,58 @@ test("it shuts after a minute away, and shows nothing while it is out of sight",
     );
   await look(true);
   await expect(app.tabs).toBeHidden();
+  await look(false);
+  await expect(lock(page)).toBeVisible();
+  await page.keyboard.type(CODE);
+  await expect(lock(page)).toHaveCount(0);
+  await expect(app.tabs).toBeVisible();
+
+  // stopped before it heard that it was leaving
+  await look(false);
+  await expect(lock(page)).toBeVisible();
+  await page.keyboard.type(CODE);
+  await expect(lock(page)).toHaveCount(0);
+
+  // some phones open another app to choose a photo
+  const choose = async () => {
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByLabel("Add photos").click();
+    return chooser;
+  };
+  await choose();
+  await look(true);
+  await expect(app.tabs).toBeHidden();
   await look(false, 20_000);
   await expect(app.tabs).toBeVisible();
   await expect(lock(page)).toHaveCount(0);
+  const chooser = await choose();
+  await chooser.setFiles([picture("one.png")]);
   await look(true);
-  await look(false, 61_000);
+  await look(false);
   await expect(lock(page)).toBeVisible();
+});
+
+test("coming back asks for a face once, however often the phone says so", async ({ app, page }) => {
+  await page.addInitScript(() => {
+    const counted = window as unknown as { asked: number };
+    counted.asked = 0;
+    navigator.credentials.get = () => {
+      counted.asked++;
+      return new Promise(() => {}); // still looking
+    };
+  });
+  await app.withDumps("only mine");
+  await putLockOn({ app, page });
+  await page.evaluate(() => {
+    const lock = JSON.parse(localStorage.getItem("dumpster:lock")!);
+    localStorage.setItem("dumpster:lock", JSON.stringify({ ...lock, bio: "AAAA" }));
+  });
+  await page.reload();
+  await expect(lock(page)).toBeVisible();
+  await page.evaluate(() => {
+    for (let k = 0; k < 3; k++) document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
 });
 
 test("whoever forgot the code signs out, and the lock goes with it", async ({ app, page }) => {

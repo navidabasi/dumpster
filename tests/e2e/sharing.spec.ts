@@ -64,6 +64,10 @@ test("a link shows one dump, and nothing about the rest or whose it is", async (
   await expect(other.locator("textarea")).toHaveCount(0);
 
   await app.sheet.getByRole("button", { name: "turn the link off" }).click();
+  await app.sheet.getByRole("button", { name: "keep it" }).click();
+  await expect(app.sheet.getByLabel("The link")).toHaveValue(link);
+  await app.sheet.getByRole("button", { name: "turn the link off" }).click();
+  await app.sheet.getByRole("button", { name: "turn it off" }).click();
   await expect(app.sheet).toContainText("share this dump");
   await other.reload();
   await expect(other.getByText("nothing to see here.")).toBeVisible();

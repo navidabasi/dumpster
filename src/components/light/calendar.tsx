@@ -2,7 +2,7 @@ import { type TouchEvent, useRef } from "react";
 import type { Dump } from "@/data/types";
 import { capital, fromIso, monthSpan } from "@/lib/dates";
 import { dirOf } from "@/lib/text";
-import { askDelete, askDeleteMany } from "@/state/dumps";
+import { askDelete } from "@/state/dumps";
 import { useWords } from "@/state/lang";
 import { leaveCalendar, showDump, showMonth } from "@/state/nav";
 import { way } from "@/state/rig";
@@ -11,21 +11,15 @@ import { Heart, Key } from "../buttons";
 import { Icon } from "../icon";
 import { Pic } from "../photos";
 
-export const toggleSelecting = () => setState((s) => ({ selecting: !s.selecting, chosen: {} }));
-
 export function LightCalendar({ print }: { print: boolean }) {
   const dumps = useApp((s) => s.dumps);
   const [year, month] = useApp((s) => s.ym);
   const pop = useApp((s) => s.pop);
-  const selecting = useApp((s) => s.selecting);
-  const chosen = useApp((s) => s.chosen);
 
   const { num, dumps: dumpsOf, dates, month: t } = useWords();
 
   const [start, until] = monthSpan(dates.calendar, year, month);
   const cards = dumps.filter((dump) => dump.date >= start && dump.date < until);
-  const picked = cards.filter((dump) => chosen[dump.id]);
-  const all = cards.length > 0 && picked.length === cards.length;
   const earlier = dumps.some((dump) => dump.date < start);
   const later = dumps.some((dump) => dump.date >= until);
   const name = capital(dates.months[month]);
@@ -42,37 +36,7 @@ export function LightCalendar({ print }: { print: boolean }) {
             <div className="pickerBackdrop" onClick={() => setState({ pop: null })} />
           ) : null}
           <div className="topRow">
-            {selecting ? (
-              <Key
-                label={t.deleteSelected}
-                icon="trash"
-                className="calKey binMany"
-                disabled={!picked.length}
-                onClick={() => askDeleteMany(picked)}
-              >
-                <span>{picked.length ? num(picked.length) : ""}</span>
-              </Key>
-            ) : (
-              <Key label={t.toTimeline} icon="left" className="calKey" onClick={leaveCalendar} />
-            )}
-            <div className="topRowRight">
-              {selecting ? (
-                <>
-                  <Key
-                    label={all ? t.deselectAll : t.selectAll}
-                    icon="checks"
-                    className={all ? "calKey on" : "calKey"}
-                    onClick={() =>
-                      setState({ chosen: all ? {} : Object.fromEntries(cards.map((dump) => [dump.id, true])) })
-                    }
-                  />
-                  <Key label={t.stop} icon="x" className="calKey" onClick={toggleSelecting} />
-                </>
-              ) : null}
-              {!selecting && cards.length ? (
-                <Key label={t.selectDumps} icon="select" className="calKey" onClick={toggleSelecting} />
-              ) : null}
-            </div>
+            <Key label={t.toTimeline} icon="left" className="calKey" onClick={leaveCalendar} />
           </div>
           <div className="header">
             <button
@@ -115,16 +79,13 @@ export function LightCalendar({ print }: { print: boolean }) {
             </button>
           </div>
           {cards.length ? (
-            <p className="entryCount">
-              {dumpsOf(cards.length)}
-              {picked.length ? ` · ${t.selected(picked.length)}` : ""}
-            </p>
+            <p className="entryCount">{dumpsOf(cards.length)}</p>
           ) : (
             <p className="calEmpty">{t.empty(name, num(year))}</p>
           )}
           <div className="cardGrid">
             {cards.map((dump) => (
-              <Card key={dump.id} dump={dump} print={print} selecting={selecting} on={chosen[dump.id] === true} />
+              <Card key={dump.id} dump={dump} print={print} />
             ))}
           </div>
         </div>
@@ -135,44 +96,34 @@ export function LightCalendar({ print }: { print: boolean }) {
 
 const TILTS = [-5, 4, -3];
 
-function Card({ dump, print, selecting, on }: { dump: Dump; print: boolean; selecting: boolean; on: boolean }) {
+function Card({ dump, print }: { dump: Dump; print: boolean }) {
   const folder = useApp((s) => folderName(s.folders, dump.folderId));
   const cover = print ? dump.photos[0] : undefined;
   const words = useWords();
   const t = words.month;
   const day = words.dates.short(dump.date);
-  const open = () => {
-    if (selecting) setState((s) => ({ chosen: { ...s.chosen, [dump.id]: !on } }));
-    else showDump(dump.id);
-  };
+  const open = () => showDump(dump.id);
   return (
-    <div className={`gridCard${on ? " gridCardSelected" : ""}${cover ? " pic" : ""}`} data-calcard="1" onClick={open}>
-      {selecting ? (
-        <div className={on ? "checkbox checkboxChecked" : "checkbox"} aria-hidden="true">
-          <Icon name="check" size={14} />
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="cardDeleteButton"
-          aria-label={t.delete}
-          title={t.deleteShort}
-          onClick={(event) => {
-            event.stopPropagation();
-            askDelete(dump);
-          }}
-        >
-          <Icon name="trash" size={18} />
-        </button>
-      )}
+    <div className={cover ? "gridCard pic" : "gridCard"} data-calcard="1" onClick={open}>
+      <button
+        type="button"
+        className="cardDeleteButton"
+        aria-label={t.delete}
+        title={t.deleteShort}
+        onClick={(event) => {
+          event.stopPropagation();
+          askDelete(dump);
+        }}
+      >
+        <Icon name="trash" size={18} />
+      </button>
       {cover ? <Pic className="cover" path={cover.path} alt="" /> : null}
       <span className="gridCardDate">{capital(day)}</span>
       <button
         type="button"
         className="gridCardBody"
         dir={dirOf(dump.body)}
-        aria-label={(selecting ? (on ? t.deselect : t.select) : t.open)(day)}
-        aria-pressed={selecting ? on : undefined}
+        aria-label={t.open(day)}
         onClick={(event) => {
           event.stopPropagation();
           open();

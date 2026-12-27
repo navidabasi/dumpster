@@ -20,8 +20,14 @@ export function LockPage() {
   // asks by itself when it comes up; a phone that wants a tap first says no, and then there is the key
   useEffect(() => {
     if (!withBio) return;
-    const ask = () => void (document.hidden || openWithBio());
-    ask();
+    let asking = false; // coming back can be told twice, and each time the phone would ask again
+    const ask = async () => {
+      if (asking || document.hidden) return;
+      asking = true;
+      await openWithBio();
+      asking = false;
+    };
+    void ask();
     document.addEventListener("visibilitychange", ask);
     return () => document.removeEventListener("visibilitychange", ask);
   }, [withBio]);

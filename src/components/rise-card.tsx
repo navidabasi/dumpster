@@ -9,6 +9,17 @@ const DRAG = 8;
 
 type Point = { y: number; t: number };
 
+/** Lets the keyboard come up for the box that has the focus, see `Search` in sheets/cards.tsx. */
+function callKeyboard(card: HTMLElement): void {
+  const box = card.querySelector<HTMLInputElement>('input[inputmode="none"]');
+  if (!box) return;
+  box.removeAttribute("inputmode");
+  // that is enough for an iPhone, which would ignore a focus this long after the tap. Others want the focus again
+  if (document.activeElement !== box || CSS.supports("-webkit-touch-callout", "none")) return;
+  box.blur();
+  box.focus({ preventScroll: true });
+}
+
 /** Past its place the card follows less and less, so the edge feels soft. */
 const stretch = (y: number, height: number): number => (y * height * 0.55) / (height - 0.55 * y);
 
@@ -60,7 +71,7 @@ export function RiseCard({
     const rest = () => {
       at.speed = 0;
       place(goal);
-      if (up) return;
+      if (up) return callKeyboard(card.current!);
       room.current!.style.visibility = "";
       // Waits in its place, unseen. Opening moves the focus first and the card after, because an iPhone
       // scrolls the page to wherever a text box was when its keyboard came up.
@@ -79,6 +90,7 @@ export function RiseCard({
       at.speed = push * Math.exp(-PULL * t) - PULL * left;
       if (Math.abs(left) < 0.5 && Math.abs(at.speed) < 20) return rest();
       place(goal + left);
+      if (up && Math.abs(left) < depth() / 10) callKeyboard(card.current!);
       at.frame = requestAnimationFrame(step);
     };
     at.frame = requestAnimationFrame(step);

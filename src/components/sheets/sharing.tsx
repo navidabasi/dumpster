@@ -9,6 +9,7 @@ import {
   askLeave,
   askStopSharing,
   askTakeOut,
+  askTurnOff,
   hoursLeft,
   join,
   keepSharing,
@@ -94,10 +95,10 @@ export function LinkCard() {
   const { link: t, dates, gate } = useWords();
   if (!dump) return null;
   const { link } = dump;
-  async function turn(on: boolean) {
+  async function make() {
     if (busy) return;
     setBusy(true);
-    setWord((await turnLink(dump!, on)) ?? "");
+    setWord((await turnLink(dump!, true)) ?? "");
     setBusy(false);
   }
   return (
@@ -112,14 +113,14 @@ export function LinkCard() {
               <Icon name="eye" size={22} />
               <span>{t.see}</span>
             </a>
-            <button type="button" className="riseRow" disabled={busy} onClick={() => void turn(false)}>
+            <button type="button" className="riseRow" onClick={() => askTurnOff(dump)}>
               <Icon name="x" size={22} />
               <span>{t.off}</span>
             </button>
           </div>
         </>
       ) : (
-        <button type="button" className="riseGo" disabled={busy} onClick={() => void turn(true)}>
+        <button type="button" className="riseGo" disabled={busy} onClick={() => void make()}>
           <Icon name="link" size={20} line />
           {busy ? gate.wait : t.make}
         </button>
