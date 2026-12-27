@@ -200,6 +200,10 @@ export const fa: Words = {
     you: (name) => `${name} (تو)`,
     made: "این پوشه رو ساخته",
     nothing: "هنوز هیچی",
+    profileOf: (name) => `پروفایل ${name}`,
+    wrote: (dumps, folder) => `${dumps} تو «${folder}»`,
+    all: (folder) => `همه‌ی کسایی که تو «${folder}» هستن`,
+    changeMe: "عوض کردن اسم یا عکست",
     everyone: "هر کی این‌جاست همه‌ی نوشته‌های این پوشه رو می‌بینه.",
     alone: "فعلاً فقط خودتی. هر کی رو دعوت کنی همه‌ی نوشته‌های این پوشه رو می‌بینه و خودش هم می‌تونه توش بنویسه.",
     names: (names) => {

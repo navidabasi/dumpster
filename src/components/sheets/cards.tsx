@@ -5,6 +5,7 @@ import { THEME_PICTURES } from "@/lib/themes";
 import { askSignOut, openGate } from "@/state/account";
 import { pickLang, useWords } from "@/state/lang";
 import { closeSheet, showSift } from "@/state/nav";
+import { nameOf } from "@/state/sharing";
 import { displayName, folderName, setState, type Sheet, type State, useApp } from "@/state/store";
 import { pickTheme } from "@/state/theme";
 import { type Lang, LANGS } from "@/words";
@@ -18,7 +19,7 @@ import { Peeps } from "./peeps";
 import { ThemePicture } from "./theme-picture";
 import { useProfile } from "./use-profile";
 import { Code, Goodbye, Settings } from "./settings";
-import { ClosingCard, JoinCard, LinkCard, People, useClosingCard } from "./sharing";
+import { ClosingCard, JoinCard, LinkCard, People, PersonCard, thePerson, useClosingCard } from "./sharing";
 import { useSearch } from "./use-search";
 
 /** The one card for everything: the menu, every question, folders, search and the profile. */
@@ -27,6 +28,7 @@ export function Cards() {
   const filing = useApp((s) => s.filing);
   const question = useApp((s) => s.ask?.title ?? "");
   const folder = useApp((s) => folderName(s.folders, s.about) ?? "");
+  const person = useApp(thePerson);
   const invite = useApp((s) => s.invite);
   const [holds, setHolds] = useState(sheet);
   if (sheet && sheet !== holds) setHolds(sheet);
@@ -49,6 +51,7 @@ export function Cards() {
     goodbye: t.goodbye.title,
     link: t.link.title,
     people: t.people.open(folder),
+    person: person ? t.people.profileOf(nameOf(person)) : "",
     join: t.join.title(invite?.by || t.people.someone),
     closing: t.people.closingTitle(folder),
   };
@@ -90,6 +93,8 @@ function Body({ holds }: { holds: Sheet }) {
       return <LinkCard />;
     case "people":
       return <People />;
+    case "person":
+      return <PersonCard />;
     case "join":
       return <JoinCard />;
     case "closing":

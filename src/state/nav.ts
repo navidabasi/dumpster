@@ -183,9 +183,9 @@ export function showMonth(year: number, month: number): void {
   go({ ym: [y, m], pickDay, ...CALM_PLACE });
 }
 
-export const showDump = (id: string): void => {
-  const i = getState().dumps.findIndex((dump) => dump.id === id);
-  if (i >= 0) go({ view: "timeline", sift: null, i });
+export const showDump = (id: string, sift: string | null = null): void => {
+  const i = shown({ ...getState(), sift }).findIndex((dump) => dump.id === id);
+  if (i >= 0) go({ view: "timeline", sift, i });
 };
 
 export function showSift(sift: string | null): void {

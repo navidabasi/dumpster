@@ -53,7 +53,11 @@ export async function makeInvite(folder: Folder): Promise<{ link?: string; troub
   }
 }
 
-const showPeople = (folder: Folder): void => setState({ sheet: "people", about: folder.id });
+/** Who someone is in a folder, and what they wrote there. */
+export const showPerson = (folder: string | null, uid: string): void =>
+  setState({ sheet: "person", about: folder, whose: uid });
+
+export const showPeople = (folder: Folder): void => setState({ sheet: "people", about: folder.id });
 
 export function askTakeOut(folder: Folder, person: Person): void {
   const t = wordsNow().people;

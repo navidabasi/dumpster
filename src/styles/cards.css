@@ -906,9 +906,22 @@
   align-items: center;
   gap: 14px;
 }
-.dz .whoRow > span:not(.riseFace) {
+.dz .whoIs {
   flex: 1;
   min-width: 0;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: start;
+}
+.dz .whoIs > span:not(.riseFace) {
+  flex: 1;
+  min-width: 0;
+}
+.dz .personCard .faceRow p {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .dz .whoRow b {
   display: block;
@@ -925,7 +938,11 @@
 }
 /* whose dump it is, in a shared folder */
 .dz .writer {
-  margin: 0;
+  position: relative;
+  max-width: 100%;
+  align-self: flex-start;
+  justify-self: start;
+  text-align: start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -940,13 +957,33 @@
   white-space: nowrap;
   font-weight: 600;
 }
+/* room for a finger */
+.dz .writer::after {
+  content: "";
+  position: absolute;
+  inset: -9px -6px;
+}
 .dz .writer .postFace {
+  flex: none;
   width: 26px;
   height: 26px;
   font-size: 12px;
 }
+.dz .postHead .writer {
+  align-self: center;
+  min-width: 0;
+  margin-inline-end: auto;
+  gap: 11px;
+}
+.dz .postHead .writer b {
+  font-weight: 700;
+}
+.dz .postHead .writer .postFace {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
 .o .timelineCard > .writer {
-  position: relative;
   margin-bottom: 10px;
 }
 .dz .sf.sfWho {
@@ -983,13 +1020,20 @@
   }
 }
 .dz .sfWho .postFace {
+  box-shadow: 0 0 0 1.5px rgba(42, 26, 20, 0.6);
   flex: none;
   width: 26px;
   height: 26px;
   font-size: 12px;
 }
 .dz .sfWho .postFace + .postFace {
-  margin-inline-start: -18px;
+  margin-inline-start: -15px;
+}
+.dz .sfWho .postFace.more {
+  width: auto;
+  min-width: 26px;
+  padding: 0 5px;
+  border-radius: 13px;
 }
 
 /* ---- someone with a link: the dump, and a way to one of their own */

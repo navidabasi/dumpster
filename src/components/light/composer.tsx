@@ -3,10 +3,9 @@ import type { Dump } from "@/data/types";
 import { dirOf, penSize } from "@/lib/text";
 import { dumpIt } from "@/state/dumps";
 import { useWords } from "@/state/lang";
-import { nameOf } from "@/state/sharing";
 import { displayName, useApp, writerOf } from "@/state/store";
 import { COMPOSER_ID, ComposerKeys, useComposer } from "../composer-tools";
-import { DraftDeal, DraftReel, Face } from "../photos";
+import { DraftDeal, DraftReel, Face, PersonKey } from "../photos";
 
 /** Fades the top edge of a text that has been scrolled. */
 export function markCut({ currentTarget: box }: UIEvent<HTMLTextAreaElement>) {
@@ -27,13 +26,18 @@ export function PostHead({ date, dump }: { date: string; dump?: Dump }) {
         <time>{date}</time>
       </div>
     );
-  const name = person ? nameOf(person) : own;
   return (
     <div className="postHead">
-      <span className="postFace" aria-hidden="true">
-        <Face person={person} />
-      </span>
-      <b>{name}</b>
+      {person ? (
+        <PersonKey person={person} folder={dump!.folderId} />
+      ) : (
+        <>
+          <span className="postFace" aria-hidden="true">
+            <Face />
+          </span>
+          <b>{own}</b>
+        </>
+      )}
       <time>{date}</time>
     </div>
   );

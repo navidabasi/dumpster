@@ -23,6 +23,7 @@ export type Sheet =
   | "goodbye"
   | "link"
   | "people"
+  | "person"
   | "join"
   | "closing";
 
@@ -66,6 +67,8 @@ export type State = {
   ask: Ask | null;
   /** The dump or the folder that the link, people or closing card is about. */
   about: string | null;
+  /** Who in that folder the person card is about. */
+  whose: string | null;
   /** The invite they opened. */
   invite: ({ code: string } & Invited) | null;
   /** The calendar's own little pickers. */
@@ -159,6 +162,7 @@ const initial: State = {
   sheet: null,
   ask: null,
   about: null,
+  whose: null,
   invite: null,
   pop: null,
   pickY: now.getFullYear(),
@@ -246,7 +250,10 @@ export const newestFirst = (a: Dump, b: Dump): number =>
   a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1;
 
 /** Who wrote a dump, when that is somebody else. */
-export const writerOf = ({ folders }: Pick<State, "folders">, dump: Dump): Person | undefined =>
+export const writerOf = (
+  { folders }: Pick<State, "folders">,
+  dump: Pick<Dump, "by" | "folderId">,
+): Person | undefined =>
   dump.by === undefined
     ? undefined
     : folders.find(({ id }) => id === dump.folderId)?.people?.find(({ uid }) => uid === dump.by);

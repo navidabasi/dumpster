@@ -223,6 +223,11 @@ export const en = {
     you: (name: string): string => `${name} (you)`,
     made: "made this folder",
     nothing: "nothing yet",
+    /** On someone's face. */
+    profileOf: (name: string): string => `${name}'s profile`,
+    wrote: (dumps: string, folder: string): string => `${dumps} in ${folder}`,
+    all: (folder: string): string => `everyone in ${folder}`,
+    changeMe: "change your name or photo",
     everyone: "everyone here sees every dump in this folder.",
     alone: "only you, for now. whoever you invite sees every dump in this folder, and can add their own.",
     /** "sara and ali", "sara, ali and 3 more" */

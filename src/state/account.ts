@@ -248,6 +248,7 @@ function leave(keep = false): void {
     sheet: null,
     ask: null,
     about: null,
+    whose: null,
     invite: null,
     query: "",
     filing: null,

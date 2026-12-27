@@ -20,7 +20,7 @@ import { wordsNow } from "@/state/lang";
 import { usePhotoUrl } from "@/state/photos";
 import type { DraftPhoto } from "@/state/store";
 import { displayName, useApp, writerOf } from "@/state/store";
-import { nameOf } from "@/state/sharing";
+import { nameOf, showPerson } from "@/state/sharing";
 import { Icon } from "./icon";
 
 /** Turns true a screen before it comes into view, so a slow connection only carries what someone gets to see. */
@@ -57,13 +57,24 @@ export function Face({ person }: { person?: Person }) {
 export function Writer({ dump }: { dump: Dump }) {
   const person = useApp((s) => writerOf(s, dump));
   if (!person) return null;
+  return <PersonKey person={person} folder={dump.folderId} />;
+}
+
+/** Someone's face and name, which lead to their profile in that folder. */
+export function PersonKey({ person, folder }: { person: Person; folder: string | null }) {
+  const { profileOf } = useWords().people;
   return (
-    <p className="writer">
+    <button
+      type="button"
+      className="writer"
+      aria-label={profileOf(nameOf(person))}
+      onClick={() => showPerson(folder, person.uid)}
+    >
       <span className="postFace" aria-hidden="true">
         <Face person={person} />
       </span>
       <b>{nameOf(person)}</b>
-    </p>
+    </button>
   );
 }
 

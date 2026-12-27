@@ -87,6 +87,21 @@ test("an invite lets one person in, who only sees that folder", async ({ app, pa
   await expect(app.lit).toContainText("ours to share");
   await expect(page.getByText("only for me")).toHaveCount(0);
 
+  // the face on a dump leads to who that is here, and from there to what they wrote
+  await app.lit.getByRole("button", { name: "mia's profile" }).click();
+  await expect(app.sheet).toContainText("1 dump in evenings");
+  await expect(app.sheet).toContainText("made this folder");
+  await expect(app.sheet.getByRole("button", { name: "change your name or photo" })).toHaveCount(0);
+  await app.sheet.getByRole("button", { name: "everyone in evenings" }).click();
+  await app.sheet.getByRole("button", { name: /^sara \(you\)/ }).click();
+  await expect(app.sheet).toContainText("nothing yet");
+  await expect(app.sheet.getByRole("button", { name: "change your name or photo" })).toBeVisible();
+  await app.sheet.getByRole("button", { name: "everyone in evenings" }).click();
+  await app.sheet.getByRole("button", { name: /^mia/ }).click();
+  await app.sheet.getByRole("button", { name: /ours to share/ }).click();
+  await expect(app.sheet).toHaveCount(0);
+  await expect(app.lit).toContainText("ours to share");
+
   // somebody else's: to read and to copy, not to change
   await expect(app.lit.getByRole("button", { name: "Edit" })).toHaveCount(0);
   await expect(app.lit.getByRole("button", { name: "Delete" })).toHaveCount(0);
@@ -144,4 +159,28 @@ test("a folder that stops being shared leaves two days to keep a copy", async ({
   await expect(app.lit.or(page.locator(".emptyState"))).toBeVisible();
   await expect(app.filters.getByRole("button", { name: /^evenings/ })).toHaveCount(0);
   await expect(page.getByText("ours to share")).toHaveCount(0);
+});
+
+test("more than three others in a folder: three faces and a number", async ({ app, page }) => {
+  await invited(app, page);
+  const faces = app.filters.getByRole("button", { name: "Who is in evenings" });
+  const withOthers = async (count: number) => {
+    await page.evaluate((count) => {
+      const { invites } = JSON.parse(localStorage.getItem("dumpster:local-shared")!);
+      const { owner, folder } = invites[0];
+      const members = Array.from({ length: count }, (_, k) => ({ owner, folder, uid: `local-${k}@example.com` }));
+      localStorage.setItem("dumpster:local-shared", JSON.stringify({ links: [], invites, members, closing: [] }));
+    }, count);
+    await page.reload();
+    await app.tab("timeline");
+    await app.filters.getByRole("button", { name: /^evenings/ }).click();
+  };
+  await withOthers(3);
+  await expect(faces.locator(".postFace")).toHaveCount(3);
+  await expect(faces).not.toContainText("+");
+  await withOthers(5);
+  await expect(faces.locator(".postFace")).toHaveCount(4);
+  await expect(faces).toContainText("+2");
+  await faces.click();
+  await expect(app.sheet.getByRole("listitem")).toHaveCount(6);
 });

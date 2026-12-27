@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { type Folder, isMine, type Person } from "@/data/types";
 import { isoDay } from "@/lib/dates";
+import { cut, dirOf } from "@/lib/text";
 import { canRing, ring } from "@/state/bell";
 import { useWords } from "@/state/lang";
-import { closeSheet, showSift } from "@/state/nav";
+import { closeSheet, showDump, showSift } from "@/state/nav";
 import {
   askLeave,
   askStopSharing,
@@ -16,9 +17,11 @@ import {
   markTold,
   mustTell,
   nameOf,
+  showPeople,
+  showPerson,
   turnLink,
 } from "@/state/sharing";
-import { getState, setState, type State, useApp } from "@/state/store";
+import { getState, newestFirst, setState, type State, useApp, writerOf } from "@/state/store";
 import { Key } from "../buttons";
 import { Icon } from "../icon";
 import { Face } from "../photos";
@@ -132,6 +135,16 @@ export function LinkCard() {
 
 const theFolder = (s: State): Folder | undefined => s.folders.find(({ id }) => id === s.about);
 
+export const thePerson = (s: State): Person | undefined => writerOf(s, { by: s.whose ?? undefined, folderId: s.about });
+
+/** What someone wrote in a folder. Their own dumps when they are the one looking. */
+const wroteIn = (
+  { account, dumps, theirs }: Pick<State, "account" | "dumps" | "theirs">,
+  folder: string,
+  uid: string,
+) =>
+  (uid === account?.uid ? dumps : theirs.filter((dump) => dump.by === uid)).filter((dump) => dump.folderId === folder);
+
 /** Whether this phone would hear that a folder closes, and a way to have it so. */
 function TellMe() {
   const off = useApp((s) => s.bell === null);
@@ -158,7 +171,8 @@ function TellMe() {
 export function People() {
   const folder = useApp(theFolder);
   const me = useApp((s) => s.account?.uid);
-  const mineIn = useApp((s) => s.dumps.filter((dump) => dump.folderId === s.about).length);
+  const account = useApp((s) => s.account);
+  const own = useApp((s) => s.dumps);
   const theirs = useApp((s) => s.theirs);
   const profile = useApp((s) => s.profile);
   const [busy, setBusy] = useState(false);
@@ -171,8 +185,7 @@ export function People() {
   const { closes } = folder;
   const alone: Person[] = [{ uid: me, name: profile?.displayName ?? null, avatarPath: profile?.avatarPath ?? null }];
   const people = folder.people ?? alone;
-  const countOf = (uid: string) =>
-    uid === me ? mineIn : theirs.filter((dump) => dump.by === uid && dump.folderId === folder.id).length;
+  const countOf = (uid: string) => wroteIn({ account, dumps: own, theirs }, folder.id, uid).length;
 
   async function make() {
     if (busy) return;
@@ -195,16 +208,23 @@ export function People() {
       <ul className="riseRows riseList whoList" data-list>
         {people.map((person, k) => (
           <li key={person.uid} className="whoRow">
-            <span className="riseFace" aria-hidden="true">
-              <Face person={person} />
-            </span>
-            <span>
-              <b>{person.uid === me ? t.you(nameOf(person)) : nameOf(person)}</b>
-              <small>
-                {countOf(person.uid) ? dumps(countOf(person.uid)) : t.nothing}
-                {k === 0 && folder.people ? ` · ${t.made}` : ""}
-              </small>
-            </span>
+            <button
+              type="button"
+              className="whoIs"
+              disabled={!folder.people}
+              onClick={() => showPerson(folder.id, person.uid)}
+            >
+              <span className="riseFace" aria-hidden="true">
+                <Face person={person} />
+              </span>
+              <span>
+                <b>{person.uid === me ? t.you(nameOf(person)) : nameOf(person)}</b>
+                <small>
+                  {countOf(person.uid) ? dumps(countOf(person.uid)) : t.nothing}
+                  {k === 0 && folder.people ? ` · ${t.made}` : ""}
+                </small>
+              </span>
+            </button>
             {mine && person.uid !== me && !closes ? (
               <Key label={t.takeOut(nameOf(person))} icon="x" size={19} onClick={() => askTakeOut(folder, person)} />
             ) : null}
@@ -245,6 +265,68 @@ export function People() {
           </button>
         </div>
       ) : null}
+    </>
+  );
+}
+
+/** One of the people in a folder: their face and name, and what they wrote in it. */
+export function PersonCard() {
+  const folder = useApp(theFolder);
+  const person = useApp(thePerson);
+  const account = useApp((s) => s.account);
+  const own = useApp((s) => s.dumps);
+  const theirs = useApp((s) => s.theirs);
+  const { dates, dumps, people: t, photos } = useWords();
+  if (!folder || !person) return null;
+  const me = person.uid === account?.uid;
+  const wrote = wroteIn({ account, dumps: own, theirs }, folder.id, person.uid).sort(newestFirst);
+  return (
+    <>
+      <Head title={me ? t.you(nameOf(person)) : nameOf(person)} />
+      <div className="faceRow">
+        <span className="riseFace" aria-hidden="true">
+          <Face person={person} />
+        </span>
+        <p className="riseSoft">
+          {wrote.length ? t.wrote(dumps(wrote.length), folder.name) : t.nothing}
+          {folder.people?.[0] === person ? (
+            <>
+              <br />
+              {t.made}
+            </>
+          ) : null}
+        </p>
+      </div>
+      {wrote.length ? (
+        <div className="riseRows riseList" data-list>
+          {wrote.map((dump) => (
+            <button
+              key={dump.id}
+              type="button"
+              className="foundRow"
+              onClick={() => {
+                showDump(dump.id, folder.id);
+                closeSheet();
+              }}
+            >
+              <span className="riseSoft">{dates.short(dump.date)}</span>
+              <span dir={dirOf(dump.body)}>{cut(dump.body, 130) || photos(dump.photos.length)}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="riseRows">
+        {me ? (
+          <button type="button" className="riseRow" onClick={() => setState({ sheet: "profile" })}>
+            <Icon name="pen" size={22} line />
+            <span>{t.changeMe}</span>
+          </button>
+        ) : null}
+        <button type="button" className="riseRow" onClick={() => showPeople(folder)}>
+          <Icon name="people" size={22} line />
+          <span>{t.all(folder.name)}</span>
+        </button>
+      </div>
     </>
   );
 }

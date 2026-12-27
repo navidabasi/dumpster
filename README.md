@@ -37,8 +37,15 @@ go to a pretend bucket on your computer.
 4. **Authentication > Sign In / Providers > Email**: minimum password length 10.
 5. **Authentication > URL Configuration**: your site's address is the **Site URL**.
 6. **Emails.** Supabase's own only reach the people in your Supabase team, two an hour, and can't change a
-   forgotten password. For everyone else you need a domain and a mail service, under **Authentication >
-   Emails > SMTP Settings**. In the templates, the links then have to be (with your site's address in front):
+   forgotten password. For everyone else, turn on **Authentication > Emails > SMTP Settings**:
+
+   - **Without a domain:** a Gmail address made for this (people see it as the sender), with 2-Step
+     Verification on and an [app password](https://myaccount.google.com/apppasswords). Host `smtp.gmail.com`,
+     port `465`, the address as both sender and username. Good for about 500 emails a day.
+   - **With a domain:** any mail service. Fewer of the emails end up in spam.
+
+   Then **Authentication > Rate Limits** goes up to 30 emails an hour, which is as many new people. Raise it
+   before you share the address widely. In the templates, the links have to be (with your site's address in front):
 
    | Template       | Link                            |
    | -------------- | ------------------------------- |

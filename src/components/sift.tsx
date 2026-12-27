@@ -10,6 +10,9 @@ import { hoursLeft } from "@/state/sharing";
 import { Icon } from "./icon";
 import { Face } from "./photos";
 
+/** As many faces as fit behind a folder. The rest is a number. */
+const FACES = 3;
+
 type Row = { id: string | null; name: string; icon: IconName; count: number };
 
 const rowsFor = (t: Words["timeline"], dumps: Dump[], theirs: Dump[], folders: Folder[]): Row[] => [
@@ -35,15 +38,19 @@ export function Sift() {
   const sift = useApp((s) => s.sift);
   const { num, timeline: t, people } = useWords();
   const strip = useRef<HTMLElement>(null);
-  // on a phone they are in one line, and the chosen one may be past its end
+  // on a phone they are in one line, and the chosen one, or the faces behind it, may be past its end
   useEffect(() => {
     const row = strip.current?.querySelector(".on")?.getBoundingClientRect();
     const box = strip.current?.getBoundingClientRect();
-    if (row && box) strip.current!.scrollBy({ left: row.left + row.width / 2 - box.left - box.width / 2 });
+    const who = strip.current?.querySelector(".sfWho")?.getBoundingClientRect() ?? row;
+    if (!row || !box || !who) return;
+    const middle = (Math.min(row.left, who.left) + Math.max(row.right, who.right)) / 2;
+    strip.current!.scrollBy({ left: middle - box.left - box.width / 2 });
   }, [on, sift]);
   if (!on) return null;
   const rows = rowsFor(t, dumps, theirs, folders);
   const folder = folders.find((other) => other.id === sift);
+  const others = folder?.people?.filter(({ uid }) => uid !== me);
   // for the two keys of the chosen folder: right behind it
   const behind = { "--at": rows.findIndex((row) => row.id === sift) } as CSSProperties;
   return (
@@ -81,18 +88,20 @@ export function Sift() {
           aria-label={people.open(folder.name)}
           title={people.open(folder.name)}
         >
-          {folder.people ? (
-            folder.people
-              .filter(({ uid }) => uid !== me)
-              .slice(0, 3)
-              .map((person) => (
-                <span key={person.uid} className="postFace">
-                  <Face person={person} />
-                </span>
-              ))
+          {others ? (
+            others.slice(0, FACES).map((person) => (
+              <span key={person.uid} className="postFace">
+                <Face person={person} />
+              </span>
+            ))
           ) : (
             <Icon name="people" size={20} line />
           )}
+          {others && others.length > FACES ? (
+            <span className="postFace more">
+              <bdi dir="ltr">+{num(others.length - FACES)}</bdi>
+            </span>
+          ) : null}
           {folder.closes ? <b>{people.left(hoursLeft(folder.closes))}</b> : null}
         </button>
       ) : null}
