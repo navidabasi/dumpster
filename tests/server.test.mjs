@@ -198,13 +198,15 @@ it("signs people in with a cookie no script can read", async () => {
 });
 
 it("says what went wrong, but not more than it should", async () => {
-  const says = async (path, error_code, status = 400) => {
+  const says = async (path, error_code, status = 400, password = "x") => {
     auth = () => Response.json({ error_code, msg: "details" }, { status });
-    const answer = await post(path, { email: "a@example.com", password: "x" });
+    const answer = await post(path, { email: "a@example.com", password });
     return [answer.status, (await answer.json()).code];
   };
   assert.deepEqual(await says("/api/sign-in", "invalid_credentials"), [400, "wrong-password"]);
   assert.deepEqual(await says("/api/sign-up", "weak_password", 422), [400, "weak-password"]);
+  const nobodyElse = await says("/api/sign-up", "email_address_not_authorized", 400, "a long password");
+  assert.deepEqual(nobodyElse, [400, "not-set-up"], "without a mail service, Supabase only writes to its own team");
   assert.deepEqual(await says("/api/sign-in", "over_request_rate_limit", 429), [429, "too-many"]);
   assert.deepEqual(await says("/api/sign-in", "x", 502), [503, "unreachable"]);
   // no telling whether an email has an account

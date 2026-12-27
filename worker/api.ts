@@ -111,6 +111,7 @@ const CODES: Record<string, string> = {
   over_request_rate_limit: "too-many",
   over_email_send_rate_limit: "too-many",
   signup_disabled: "not-set-up",
+  email_address_not_authorized: "not-set-up",
   email_provider_disabled: "not-set-up",
   provider_disabled: "not-set-up",
   user_banned: "disabled",
