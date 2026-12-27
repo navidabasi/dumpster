@@ -11,6 +11,7 @@ const CODES = [
   "popup-closed",
   "disabled",
   "confirm",
+  "confirmed",
   "old-link",
   "old-invite",
   "own-invite",

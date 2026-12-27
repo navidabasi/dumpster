@@ -88,6 +88,18 @@ function begin(): () => void {
   };
 }
 
+/**
+ * Without a mail service Supabase sends its own emails. The link in those goes to Supabase first, and only then here,
+ * with a sign-in in the address that we don't use: scripts could read it.
+ * shortcut: a forgotten password can't be changed this way, it needs the mail service from the README.
+ */
+function supabaseSays(): TroubleCode | null {
+  const said = new URLSearchParams(location.hash.slice(1));
+  if (said.has("error_code")) return "old-link";
+  if (!said.has("access_token")) return null;
+  return said.get("type") === "recovery" ? "not-set-up" : "confirmed";
+}
+
 async function findOut(): Promise<void> {
   // the way back from Google, or from the link in an email
   const back = new URLSearchParams(location.search);
@@ -106,6 +118,14 @@ async function findOut(): Promise<void> {
     return setState({ gate: "in", owe: isWaiting(), gateTrouble: came });
   }
   if (came) return comeIn(async () => came === "new");
+
+  const from = supabaseSays();
+  if (from) {
+    history.replaceState(null, "", location.pathname);
+    arrive(readWho());
+    if (!getState().account) setState({ gate: "in", owe: isWaiting(), gateTrouble: from });
+    return;
+  }
 
   const known = readWho();
   if (known) return arrive(known);

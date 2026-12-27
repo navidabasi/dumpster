@@ -115,3 +115,17 @@ test("photos of the wrong kind are turned away, and five is the most", async ({ 
 test("nobody gets a photo without signing in", async ({ page }) => {
   expect((await page.request.get("/files/users/mia/avatar/a.png")).status()).toBe(401);
 });
+
+test("the link in Supabase's own email ends at signing in, and leaves nothing in the address", async ({
+  app,
+  page,
+}) => {
+  for (const [hash, words] of [
+    ["access_token=secret&refresh_token=secret&type=signup", "your email is confirmed. now sign in."],
+    ["error=access_denied&error_code=otp_expired", "that link is too old. ask for a new one."],
+  ]) {
+    await page.goto(`/?again=${hash.length}#${hash}`);
+    await expect(app.gate.getByRole("alert")).toHaveText(words);
+    expect(page.url()).not.toContain("#");
+  }
+});

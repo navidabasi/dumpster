@@ -505,6 +505,7 @@ export const en = {
     "popup-closed": "google didn't finish. try again?",
     disabled: "this account is switched off.",
     confirm: "check your email. the link in it lets you in.",
+    confirmed: "your email is confirmed. now sign in.",
     "old-link": "that link is too old. ask for a new one.",
     "old-invite": "this invite was used, or is older than a day. ask for a new one.",
     "own-invite": "this is your own invite. send it to someone else.",

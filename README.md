@@ -35,16 +35,17 @@ go to a pretend bucket on your computer.
 3. **Project Settings > API Keys**: the address and the **publishable** key are `SUPABASE_URL` and
    `SUPABASE_KEY`. The secret key is not needed anywhere. **Never** put it in this folder.
 4. **Authentication > Sign In / Providers > Email**: minimum password length 10.
-5. **Emails.** Supabase's own only reach the people in your Supabase team, two an hour. For everyone else
-   you need a domain and a mail service, under **Authentication > Emails > SMTP Settings**. In the
-   templates, the links have to be (with your site's address in front):
+5. **Authentication > URL Configuration**: your site's address is the **Site URL**.
+6. **Emails.** Supabase's own only reach the people in your Supabase team, two an hour, and can't change a
+   forgotten password. For everyone else you need a domain and a mail service, under **Authentication >
+   Emails > SMTP Settings**. In the templates, the links then have to be (with your site's address in front):
 
    | Template       | Link                            |
    | -------------- | ------------------------------- |
    | Confirm signup | `/?link={{ .TokenHash }}`       |
    | Reset password | `/?new=1&link={{ .TokenHash }}` |
 
-6. **Google**, if you want that button to work: make an OAuth client (web) in the Google Cloud console
+7. **Google**, if you want that button to work: make an OAuth client (web) in the Google Cloud console
    with `https://<your site>/api/google/back` as a redirect URI. Its client id is `GOOGLE_CLIENT_ID`, and
    also goes in **Authentication > Sign In / Providers > Google**.
 
