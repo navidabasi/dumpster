@@ -1,9 +1,11 @@
 import { type TouchEvent, useRef } from "react";
 import type { Dump } from "@/data/types";
-import { capital, isoDay, MONTHS, shortDate } from "@/lib/dates";
-import { plural } from "@/lib/text";
+import { capital, fromIso, monthSpan } from "@/lib/dates";
+import { dirOf } from "@/lib/text";
 import { askDelete, askDeleteMany } from "@/state/dumps";
+import { useWords } from "@/state/lang";
 import { leaveCalendar, showDump, showMonth } from "@/state/nav";
+import { way } from "@/state/rig";
 import { folderName, setState, useApp } from "@/state/store";
 import { Heart, Key } from "../buttons";
 import { Icon } from "../icon";
@@ -18,13 +20,15 @@ export function LightCalendar({ print }: { print: boolean }) {
   const selecting = useApp((s) => s.selecting);
   const chosen = useApp((s) => s.chosen);
 
-  const key = isoDay(new Date(year, month, 1)).slice(0, 7);
-  const cards = dumps.filter((dump) => dump.date.startsWith(key));
+  const { num, dumps: dumpsOf, dates, month: t } = useWords();
+
+  const [start, until] = monthSpan(dates.calendar, year, month);
+  const cards = dumps.filter((dump) => dump.date >= start && dump.date < until);
   const picked = cards.filter((dump) => chosen[dump.id]);
   const all = cards.length > 0 && picked.length === cards.length;
-  const earlier = dumps.some((dump) => dump.date.slice(0, 7) < key);
-  const later = dumps.some((dump) => dump.date.slice(0, 7) > key);
-  const name = capital(MONTHS[month]);
+  const earlier = dumps.some((dump) => dump.date < start);
+  const later = dumps.some((dump) => dump.date >= until);
+  const name = capital(dates.months[month]);
   const swipe = useSwipe(
     () => later && showMonth(year, month + 1),
     () => earlier && showMonth(year, month - 1),
@@ -40,33 +44,33 @@ export function LightCalendar({ print }: { print: boolean }) {
           <div className="topRow">
             {selecting ? (
               <Key
-                label="Delete the selected dumps"
+                label={t.deleteSelected}
                 icon="trash"
                 className="calKey binMany"
                 disabled={!picked.length}
                 onClick={() => askDeleteMany(picked)}
               >
-                <span>{picked.length || ""}</span>
+                <span>{picked.length ? num(picked.length) : ""}</span>
               </Key>
             ) : (
-              <Key label="Back to the timeline" icon="left" className="calKey" onClick={leaveCalendar} />
+              <Key label={t.toTimeline} icon="left" className="calKey" onClick={leaveCalendar} />
             )}
             <div className="topRowRight">
               {selecting ? (
                 <>
                   <Key
-                    label={all ? "Deselect all" : "Select all"}
+                    label={all ? t.deselectAll : t.selectAll}
                     icon="checks"
                     className={all ? "calKey on" : "calKey"}
                     onClick={() =>
                       setState({ chosen: all ? {} : Object.fromEntries(cards.map((dump) => [dump.id, true])) })
                     }
                   />
-                  <Key label="Stop selecting" icon="x" className="calKey" onClick={toggleSelecting} />
+                  <Key label={t.stop} icon="x" className="calKey" onClick={toggleSelecting} />
                 </>
               ) : null}
               {!selecting && cards.length ? (
-                <Key label="Select dumps" icon="select" className="calKey" onClick={toggleSelecting} />
+                <Key label={t.selectDumps} icon="select" className="calKey" onClick={toggleSelecting} />
               ) : null}
             </div>
           </div>
@@ -76,7 +80,7 @@ export function LightCalendar({ print }: { print: boolean }) {
               className="navButton"
               onClick={() => showMonth(year, month - 1)}
               disabled={!earlier}
-              aria-label="Previous month"
+              aria-label={t.previous}
             >
               <Icon name="left" size={18} />
             </button>
@@ -95,7 +99,7 @@ export function LightCalendar({ print }: { print: boolean }) {
                 aria-expanded={pop === "year"}
                 onClick={() => setState({ pop: pop === "year" ? null : "year" })}
               >
-                {year}
+                {num(year)}
               </button>
               {pop === "month" ? <MonthPicker year={year} month={month} /> : null}
               {pop === "year" ? <YearPicker year={year} month={month} dumps={dumps} /> : null}
@@ -105,20 +109,18 @@ export function LightCalendar({ print }: { print: boolean }) {
               className="navButton"
               onClick={() => showMonth(year, month + 1)}
               disabled={!later}
-              aria-label="Next month"
+              aria-label={t.next}
             >
               <Icon name="right" size={18} />
             </button>
           </div>
           {cards.length ? (
             <p className="entryCount">
-              {plural(cards.length, "dump")}
-              {picked.length ? ` · ${picked.length} selected` : ""}
+              {dumpsOf(cards.length)}
+              {picked.length ? ` · ${t.selected(picked.length)}` : ""}
             </p>
           ) : (
-            <p className="calEmpty">
-              no dumps in {name} {year}.
-            </p>
+            <p className="calEmpty">{t.empty(name, num(year))}</p>
           )}
           <div className="cardGrid">
             {cards.map((dump) => (
@@ -136,7 +138,9 @@ const TILTS = [-5, 4, -3];
 function Card({ dump, print, selecting, on }: { dump: Dump; print: boolean; selecting: boolean; on: boolean }) {
   const folder = useApp((s) => folderName(s.folders, dump.folderId));
   const cover = print ? dump.photos[0] : undefined;
-  const day = shortDate(dump.date);
+  const words = useWords();
+  const t = words.month;
+  const day = words.dates.short(dump.date);
   const open = () => {
     if (selecting) setState((s) => ({ chosen: { ...s.chosen, [dump.id]: !on } }));
     else showDump(dump.id);
@@ -151,8 +155,8 @@ function Card({ dump, print, selecting, on }: { dump: Dump; print: boolean; sele
         <button
           type="button"
           className="cardDeleteButton"
-          aria-label="Delete dump"
-          title="Delete"
+          aria-label={t.delete}
+          title={t.deleteShort}
           onClick={(event) => {
             event.stopPropagation();
             askDelete(dump);
@@ -166,7 +170,8 @@ function Card({ dump, print, selecting, on }: { dump: Dump; print: boolean; sele
       <button
         type="button"
         className="gridCardBody"
-        aria-label={selecting ? `${on ? "Deselect" : "Select"} ${day}` : `Open ${day}`}
+        dir={dirOf(dump.body)}
+        aria-label={(selecting ? (on ? t.deselect : t.select) : t.open)(day)}
         aria-pressed={selecting ? on : undefined}
         onClick={(event) => {
           event.stopPropagation();
@@ -195,6 +200,7 @@ function Card({ dump, print, selecting, on }: { dump: Dump; print: boolean; sele
 
 function MonthPicker({ year, month }: { year: number; month: number }) {
   const shown = useApp((s) => s.pickY);
+  const { num, dates, month: t } = useWords();
   return (
     <div className="picker">
       <div className="pickerHeader">
@@ -202,29 +208,29 @@ function MonthPicker({ year, month }: { year: number; month: number }) {
           type="button"
           className="pickerYearButton"
           onClick={() => setState({ pickY: shown - 1 })}
-          aria-label="Previous year"
+          aria-label={t.previousYear}
         >
           <Icon name="left" size={14} />
         </button>
-        <span className="pickerYearLabel">{shown}</span>
+        <span className="pickerYearLabel">{num(shown)}</span>
         <button
           type="button"
           className="pickerYearButton"
           onClick={() => setState({ pickY: shown + 1 })}
-          aria-label="Next year"
+          aria-label={t.nextYear}
         >
           <Icon name="right" size={14} />
         </button>
       </div>
       <div className="pickerGrid">
-        {MONTHS.map((name, k) => (
+        {dates.months.map((name, k) => (
           <button
             key={name}
             type="button"
             className={k === month && shown === year ? "pickerItem pickerItemActive" : "pickerItem"}
             onClick={() => showMonth(shown, k)}
           >
-            {capital(name.slice(0, 3))}
+            {dates.monthShort(k)}
           </button>
         ))}
       </div>
@@ -233,7 +239,9 @@ function MonthPicker({ year, month }: { year: number; month: number }) {
 }
 
 function YearPicker({ year, month, dumps }: { year: number; month: number; dumps: Dump[] }) {
-  const years = new Set([new Date().getFullYear(), year, ...dumps.map((dump) => Number(dump.date.slice(0, 4)))]);
+  const { num, dates } = useWords();
+  const yearOf = (day: Date) => dates.calendar.split(day)[0];
+  const years = new Set([yearOf(new Date()), year, ...dumps.map((dump) => yearOf(fromIso(dump.date)))]);
   return (
     <div className="picker">
       <div className="pickerGrid">
@@ -246,7 +254,7 @@ function YearPicker({ year, month, dumps }: { year: number; month: number; dumps
               className={option === year ? "pickerItem pickerItemActive" : "pickerItem"}
               onClick={() => showMonth(option, month)}
             >
-              {option}
+              {num(option)}
             </button>
           ))}
       </div>
@@ -254,8 +262,8 @@ function YearPicker({ year, month, dumps }: { year: number; month: number; dumps
   );
 }
 
-/** Swiping sideways turns the month, as it always has. */
-function useSwipe(left: () => void, right: () => void) {
+/** Swiping sideways turns the month like a page, in the direction people read. */
+function useSwipe(next: () => void, previous: () => void) {
   const from = useRef<{ x: number; y: number } | null>(null);
   return {
     onTouchStart: (event: TouchEvent) => {
@@ -269,8 +277,8 @@ function useSwipe(left: () => void, right: () => void) {
       const dx = event.changedTouches[0].clientX - start.x;
       const dy = event.changedTouches[0].clientY - start.y;
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
-      if (dx < 0) left();
-      else right();
+      if (dx * way() < 0) next();
+      else previous();
     },
   };
 }

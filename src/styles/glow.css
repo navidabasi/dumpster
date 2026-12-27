@@ -94,8 +94,9 @@
 /* the name: large at the top of the page, small in the header once that has scrolled away */
 .dz .logo {
   margin: 0;
-  /* the letters reach past their own box, and iPhones cut off what does while something moves */
-  padding: 0.1em 0.2em;
+  /* room for the ink, see base.css. half of it above, so it stays where it was */
+  padding: 0.2em;
+  margin-top: -0.1em;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -104,14 +105,14 @@
   z-index: 1;
   left: 50%;
   top: calc(var(--sat) - 2px);
-  translate: -50% 0;
+  transform: translateX(-50%);
   font-size: 104px;
 }
 .dz .logo.small {
   position: absolute;
   left: 50%;
   top: 2px;
-  translate: -50% 0;
+  transform: translateX(-50%);
   font-size: 48px;
   transition: opacity 0.24s;
 }
@@ -175,14 +176,11 @@
 .dz .cd {
   flex: 1 0 34px;
   width: 3px;
-  margin-right: min(560px, 60cqi);
-  background: #fefef2;
-  opacity: 0.55;
+  margin-inline-end: min(560px, 60vw);
 }
 .waxy .cd {
   flex-basis: 58px;
   width: 54px;
-  background: none;
 }
 .dz .blob {
   --lh: calc(var(--fs) * var(--lead));
@@ -223,14 +221,14 @@
   gap: 12px;
 }
 .dz .writeKeys {
-  margin-left: -11px;
+  margin-inline-start: -11px;
 }
 .dz .write .pill {
   min-width: 138px;
 }
 .dz .curDate {
   display: block;
-  font-size: 60px;
+  font-size: 38px;
   line-height: 1.25;
 }
 .dz .curBody {
@@ -245,10 +243,17 @@
   cursor: text;
 }
 .dz .acts {
-  margin: 10px 0 0 -11px;
+  margin-block: 10px 0;
+  margin-inline: -11px 0;
   display: flex;
   align-items: center;
   min-height: 44px;
+}
+@media (max-width: 480px) {
+  /* no room for it next to six keys */
+  .dz .blob .named > span {
+    display: none;
+  }
 }
 /* the buttons sit at the bottom, like they do where you write */
 .dz :is(.blob, .dug) > .acts {
@@ -286,7 +291,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-left: -11px;
+  margin-inline-start: -11px;
 }
 
 /* ---- landfill */
@@ -331,7 +336,7 @@
 }
 .dz .dug h2 {
   margin: 0;
-  font-size: 25px;
+  font-size: 18px;
   font-weight: 700;
 }
 .dz .dugBody {
@@ -344,7 +349,7 @@
   overflow-wrap: break-word;
 }
 
-@container (min-width: 761px) and (max-width: 1240px) {
+@media (min-width: 761px) and (max-width: 1240px) {
   /* the filters are a row under the header */
   .dz .glowPage {
     --rest: 104px;
@@ -361,7 +366,7 @@
     padding-top: calc(122px + var(--sat));
   }
 }
-@container (max-width: 760px) {
+@media (max-width: 760px) {
   .dz .top {
     height: 54px;
     padding: 10px 14px 0;
@@ -435,6 +440,17 @@
     padding: 20px 20px 62px;
   }
 }
+/* the narrowest phones: the three keys and the button still stand next to each other */
+@media (max-width: 374px) {
+  .dz .write {
+    padding-inline: 28px;
+  }
+  .dz .write .pill {
+    flex: none;
+    min-width: 0;
+    padding: 0 14px;
+  }
+}
 
 /* ---- month */
 .dz .mo {
@@ -460,7 +476,6 @@
   gap: 20px;
 }
 .dz .mname {
-  margin: 0;
   font-size: 98px;
   line-height: 1.22;
 }
@@ -471,10 +486,10 @@
   gap: 0 22px;
 }
 .dz .mkeys .keys {
-  margin-left: -12px;
+  margin-inline-start: -12px;
 }
 .dz .mkeys .binGo {
-  margin-left: 28px;
+  margin-inline-start: 28px;
 }
 .dz .said {
   box-sizing: border-box;
@@ -495,13 +510,14 @@
 }
 .dz .saidBody {
   margin: 6px 0 0;
-  font-size: clamp(18px, 1.75cqi, 25px);
+  font-size: clamp(18px, 1.75vw, 25px);
   line-height: 1.32;
   text-wrap: pretty;
   overflow-wrap: break-word;
 }
 .dz .saidKeys {
-  margin: 6px 0 0 -11px;
+  margin-block: 6px 0;
+  margin-inline: -11px 0;
 }
 .dz .mgrid {
   flex: 999 1 560px;

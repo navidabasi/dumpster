@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { blobSize } from "@/lib/text";
 import type { Theme } from "@/lib/themes";
 import { dumpIt } from "@/state/dumps";
+import { useWords } from "@/state/lang";
 import { useApp } from "@/state/store";
 import { COMPOSER_ID, ComposerKeys, useComposer } from "../composer-tools";
 import { DraftDeal } from "../photos";
@@ -43,13 +44,16 @@ export function GlowWrite({ theme, wax, land }: { theme: Theme; wax?: string; la
   const { text, busy, box } = useComposer();
   const draft = useApp((s) => s.draft);
   const phase = useApp((s) => s.phase);
+  const t = useWords().write;
   const size = blobSize(text.length, land && text.length < 60);
   const tall = (text.length < 135 ? 412 : text.length < 260 ? 436 : 474) - (land ? 14 : 0);
 
   return (
     <section className="gsec w" data-secn="0">
       {land ? <Sky /> : null}
-      <h1 className="script logo big">dumpster.</h1>
+      <h1 className="script logo big" dir="ltr">
+        dumpster.
+      </h1>
       <div
         data-card="1"
         data-lift="1"
@@ -66,7 +70,7 @@ export function GlowWrite({ theme, wax, land }: { theme: Theme; wax?: string; la
       >
         <Jelly />
         <label htmlFor={COMPOSER_ID} className="writeLabel">
-          what&apos;s on your mind?
+          {t.mind}
         </label>
         <div className="tw">
           <textarea {...box} style={{ caretColor: theme.caret, ...(busy ? SUNK : AFLOAT) }} />
@@ -77,7 +81,7 @@ export function GlowWrite({ theme, wax, land }: { theme: Theme; wax?: string; la
         <div className="writeRow">
           <ComposerKeys heart={24} size={22} className="writeKeys" />
           <button type="button" className="pill dumpb" onClick={() => void dumpIt()} aria-disabled={busy}>
-            {phase === "melting" ? "dumping..." : phase === "done" ? "dumped." : "dump it."}
+            {phase === "melting" ? t.dumping : phase === "done" ? t.dumped : t.dump}
           </button>
         </div>
       </div>

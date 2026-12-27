@@ -1,4 +1,5 @@
-import { isoDay } from "@/lib/dates";
+import { monthSpan } from "@/lib/dates";
+import { wordsNow } from "./lang";
 import { afterMove, beforeMove } from "./motion";
 import { calm, find, frame, rig } from "./rig";
 import { type Ask, getState, setState, shown, type State, type View } from "./store";
@@ -120,19 +121,20 @@ export function onPageWheel(event: WheelEvent): void {
 
 // ---- after every change
 
-const last: { theme: State["theme"] | null; flip: number; view: View } = { theme: null, flip: 0, view: "write" };
+const last: { look: string | null; flip: number; view: View } = { look: null, flip: 0, view: "write" };
 
 /** Runs after React has put a new state on the page. */
 export function settle(s: State): void {
   const moved = s.flip !== last.flip;
   const from = last.view;
   // the very first time, the page starts at the top by itself
-  const dressed = last.theme !== null && last.theme !== s.theme;
+  const look = `${s.theme} ${s.lang}`;
+  const dressed = last.look !== null && last.look !== look;
   if (s.view !== "month" && (dressed || moved)) {
     requestAnimationFrame(() => scrollToSection(dressed || from === "month"));
   }
   if (moved && !dressed) afterMove(s, from);
-  last.theme = s.theme;
+  last.look = look;
   last.flip = s.flip;
   last.view = s.view;
   rig.stage?.touch();
@@ -166,17 +168,19 @@ export function leaveCalendar(): void {
 /** The calendar, opened on a day that has something in it if there is one. */
 export function goMonth(): void {
   const s = getState();
-  const month = isoDay(new Date(s.ym[0], s.ym[1], 1)).slice(0, 7);
-  const kept = s.pickDay.startsWith(month) && s.dumps.some((dump) => dump.date === s.pickDay);
-  const pickDay = kept ? s.pickDay : (s.dumps.find((dump) => dump.date.startsWith(month))?.date ?? s.pickDay);
-  go({ view: "month", pickDay, ...CALM_PLACE });
+  const [from, until] = monthSpan(wordsNow().dates.calendar, ...s.ym);
+  const inside = s.dumps.filter((dump) => dump.date >= from && dump.date < until);
+  const kept = inside.some((dump) => dump.date === s.pickDay);
+  go({ view: "month", pickDay: kept ? s.pickDay : (inside[0]?.date ?? s.pickDay), ...CALM_PLACE });
 }
 
 export function showMonth(year: number, month: number): void {
-  const first = isoDay(new Date(year, month, 1));
-  const pickDay = getState().dumps.find((dump) => dump.date.startsWith(first.slice(0, 7)))?.date ?? first;
-  const [y, m] = first.split("-").map(Number);
-  go({ ym: [y, m - 1], pickDay, ...CALM_PLACE });
+  const { calendar } = wordsNow().dates;
+  const [from, until] = monthSpan(calendar, year, month);
+  const pickDay = getState().dumps.find((dump) => dump.date >= from && dump.date < until)?.date ?? from;
+  // month 12 is the first of the next year
+  const [y, m] = calendar.split(calendar.first(year, month));
+  go({ ym: [y, m], pickDay, ...CALM_PLACE });
 }
 
 export const showDump = (id: string): void => {

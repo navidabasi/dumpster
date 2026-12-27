@@ -1,12 +1,30 @@
 import { useSyncExternalStore } from "react";
-import type { Account, Dump, Folder, Photo, PhotoFile, Profile } from "@/data/types";
+import type { TroubleCode } from "@/data/errors";
+import type { Held } from "@/data/outbox";
+import type { Account, Dump, Folder, Invited, Person, Photo, PhotoFile, Profile } from "@/data/types";
 import { isoDay } from "@/lib/dates";
 import type { IconName } from "@/lib/icons";
 import { DEFAULT_THEME, type ThemeName } from "@/lib/themes";
+import { type Lang, LANGS } from "@/words";
 
 export type View = "write" | "timeline" | "month";
 /** What the card at the bottom edge holds. "looks" is choosing a theme; "hint" is the menu, showing someone new where the themes are. */
-export type Sheet = "menu" | "hint" | "looks" | "search" | "profile" | "folder" | "confirm" | "home";
+export type Sheet =
+  | "menu"
+  | "hint"
+  | "looks"
+  | "search"
+  | "profile"
+  | "folder"
+  | "confirm"
+  | "home"
+  | "settings"
+  | "code"
+  | "goodbye"
+  | "link"
+  | "people"
+  | "join"
+  | "closing";
 
 /** A question before something is thrown away. */
 export type Ask = {
@@ -32,6 +50,7 @@ export type DraftPhoto = PhotoFile & { url: string };
 export type FlyFrom = { x: string; y: string; scale: number };
 
 export type State = {
+  lang: Lang;
   theme: ThemeName;
   view: View;
   /** Which dump of the shown list is in the light. */
@@ -45,6 +64,10 @@ export type State = {
 
   sheet: Sheet | null;
   ask: Ask | null;
+  /** The dump or the folder that the link, people or closing card is about. */
+  about: string | null;
+  /** The invite they opened. */
+  invite: ({ code: string } & Invited) | null;
   /** The calendar's own little pickers. */
   pop: "month" | "year" | null;
   /** The year the month picker is on. */
@@ -59,9 +82,26 @@ export type State = {
   /** False until the account's dumps have arrived. */
   loaded: boolean;
   dumps: Dump[];
+  /** What others put in the folders they share. Never mixed with `dumps`, so nothing done to those can reach them. */
+  theirs: Dump[];
   folders: Folder[];
+  /** Dumps with something the account does not have yet, and why. By id. */
+  held: Record<string, Held>;
 
-  gate: "up" | "in" | null;
+  /** The lock on this device, if there is one, and whether Face ID or a fingerprint opens it too. */
+  lock: { bio: boolean } | null;
+  locked: boolean;
+  /** Notifications are on; `at` is when to be reminded. */
+  bell: { at: string | null } | null;
+  /** This page is somebody's link: only that dump, or why it can't be seen. */
+  visit: "opening" | "open" | TroubleCode | null;
+
+  /** "new" is choosing a new password. */
+  gate: "up" | "in" | "new" | null;
+  /** What went wrong before the sign-up page opened. */
+  gateTrouble: TroubleCode | null;
+  /** On the way in: they come back from Google, or from the link in an email. */
+  coming: boolean;
   /** The sign-up page is on its way out. */
   gone: boolean;
   /** A dump is waiting for them to sign up. */
@@ -72,6 +112,8 @@ export type State = {
   /** A new account that has not chosen its theme yet. */
   picking: boolean;
 
+  /** Which starting sentence the empty box shows, counted on past the end of the list. null until the app has started. */
+  hint: number | null;
   text: string;
   draft: DraftPhoto[];
   draftFav: boolean;
@@ -90,7 +132,7 @@ export type State = {
   /** What the folder dialog is choosing for: the draft, a dump id, or nothing. */
   filing: string | null;
 
-  /** Year and month (from 0) the calendar shows. */
+  /** Year and month (from 0) the calendar shows, in the calendar of the language. */
   ym: readonly [number, number];
   pickDay: string;
   selecting: boolean;
@@ -107,6 +149,7 @@ export type State = {
 const now = new Date();
 
 const initial: State = {
+  lang: "en",
   theme: DEFAULT_THEME,
   view: "write",
   i: 0,
@@ -115,6 +158,8 @@ const initial: State = {
   sift: null,
   sheet: null,
   ask: null,
+  about: null,
+  invite: null,
   pop: null,
   pickY: now.getFullYear(),
   query: "",
@@ -124,12 +169,21 @@ const initial: State = {
   profile: null,
   loaded: false,
   dumps: [],
+  theirs: [],
   folders: [],
+  held: {},
+  lock: null,
+  locked: false,
+  bell: null,
+  visit: null,
   gate: null,
+  gateTrouble: null,
+  coming: false,
   gone: false,
   owe: false,
   hello: null,
   picking: false,
+  hint: null,
   text: "",
   draft: [],
   draftFav: false,
@@ -180,13 +234,25 @@ export function useApp<T>(pick: (state: State) => T): T {
 // ---- questions several parts ask
 
 /** The dumps the timeline is showing, after the favorites or folder filter. */
-export function shown({ sift, dumps }: Pick<State, "sift" | "dumps">): Dump[] {
+export function shown({ sift, dumps, theirs }: Pick<State, "sift" | "dumps" | "theirs">): Dump[] {
   if (!sift) return dumps;
-  return dumps.filter((dump) => (sift === "fav" ? dump.fav : dump.folderId === sift));
+  if (sift === "fav") return dumps.filter((dump) => dump.fav);
+  const inside = (dump: Dump) => dump.folderId === sift;
+  const others = theirs.filter(inside);
+  return others.length ? [...dumps.filter(inside), ...others].sort(newestFirst) : dumps.filter(inside);
 }
+
+export const newestFirst = (a: Dump, b: Dump): number =>
+  a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1;
+
+/** Who wrote a dump, when that is somebody else. */
+export const writerOf = ({ folders }: Pick<State, "folders">, dump: Dump): Person | undefined =>
+  dump.by === undefined
+    ? undefined
+    : folders.find(({ id }) => id === dump.folderId)?.people?.find(({ uid }) => uid === dump.by);
 
 export const folderName = (folders: Folder[], id: string | null): string | null =>
   id ? (folders.find((folder) => folder.id === id)?.name ?? null) : null;
 
-export const displayName = (s: Pick<State, "profile" | "account">): string =>
-  s.profile?.displayName || s.account?.name || "you";
+export const displayName = (s: Pick<State, "profile" | "account" | "lang">): string =>
+  s.profile?.displayName || s.account?.name || LANGS[s.lang].words.you;

@@ -1,20 +1,23 @@
 import type { R2Bucket } from "@cloudflare/workers-types";
-import { errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { isFine } from "../src/lib/photo-notes.ts";
+import { ask, Refusal, type Supabase, type Who } from "./supabase.ts";
 
-// Photos and faces. Only their owner can fetch, add or delete them; nobody can list or replace them.
+// Photos and faces. Only their owner can add them, and nobody can list or replace them. Whoever is in a shared folder
+// can fetch the ones in there; the database decides (may_see). They are deleted when nothing uses them any more, see
+// clear() in api.ts. The ones behind a link are in api.ts too.
 
 const MB = 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** users/{uid}/dumps/{dumpId}/{file} or users/{uid}/avatar/{file} */
-const PLACE = /^\/files\/(users\/([\w-]{1,128})\/(?:dumps\/[\w-]{1,128}|(avatar))\/[\w.-]{1,200})$/;
+const PLACE = /^\/files\/(users\/([\w-]{1,128})\/(?:dumps\/[\w-]{1,64}|(avatar))\/[\w.-]{1,200})$/;
 
 /** Cloudflare gives 10 GB away and charges for more, so uploads stop before that. */
 const ROOM = 9e9;
 const COUNT_AGAIN = 10 * 60 * 1000;
 let used = { bytes: 0, until: 0 };
 
-// shortcut: counts every file, which is fine up to a few thousand photos. Keep a running total in
-// a D1 database once uploads start failing with Cloudflare's error 1102 (too much work).
+// shortcut: counts every file, which is fine up to a few thousand photos. Add up public.files in the database
+// instead once uploads start failing with Cloudflare's error 1102 (too much work).
 async function isFull(bucket: R2Bucket, more: number): Promise<boolean> {
   if (Date.now() > used.until) {
     let bytes = 0;
@@ -29,75 +32,65 @@ async function isFull(bucket: R2Bucket, more: number): Promise<boolean> {
   return used.bytes + more > ROOM;
 }
 
-/** Whose Firebase sign-in this is, or null if it is nobody's. */
-async function whoIs(request: Request, projectId: string, keys: JWTVerifyGetKey): Promise<string | null> {
-  const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
-  // without a project there is nothing to check against, and an empty audience would not be checked at all
-  if (!token || !projectId) return null;
-  try {
-    const { payload } = await jwtVerify(token, keys, {
-      algorithms: ["RS256"],
-      issuer: `https://securetoken.google.com/${projectId}`,
-      audience: projectId,
-      requiredClaims: ["sub", "exp"],
-    });
-    return payload.sub || null;
-  } catch (error) {
-    if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout)) return null;
-    throw error;
+const say = (status: number, code: string): Response =>
+  new Response(JSON.stringify({ code }), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+
+export async function files(request: Request, env: Supabase & { FILES: R2Bucket }, who: Who | null): Promise<Response> {
+  const url = new URL(request.url);
+  const bucket = env.FILES;
+  const [, path, owner, avatar] = url.pathname.match(PLACE) ?? [];
+  if (!path) return say(404, "refused");
+  if (!who) return say(401, "signed-out");
+  if (who.uid !== owner) {
+    const may = request.method === "GET" && (await ask(env, "/rest/v1/rpc/may_see", { path }, who.token));
+    if (!may || !may.ok || (await may.json()) !== true) return say(403, "refused");
   }
-}
-
-const say = (status: number, words: string): Response =>
-  new Response(words, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
-
-export async function files(
-  request: Request,
-  bucket: R2Bucket,
-  projectId: string,
-  keys: JWTVerifyGetKey,
-): Promise<Response> {
-  const [, path, owner, avatar] = new URL(request.url).pathname.match(PLACE) ?? [];
-  if (!path) return say(404, "no such place");
-  const uid = await whoIs(request, projectId, keys);
-  if (!uid) return say(401, "sign in first");
-  if (uid !== owner) return say(403, "not yours");
 
   if (request.method === "GET") {
     const file = await bucket.get(path);
-    if (!file) return say(404, "not here");
+    if (!file) return say(404, "gone");
     return new Response(file.body as unknown as ReadableStream, {
       headers: {
         "Content-Type": file.httpMetadata?.contentType ?? "application/octet-stream",
-        "Cache-Control": "private, max-age=604800, immutable",
+        // the app keeps its own copy, and wipes it when they sign out
+        "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       },
     });
   }
 
   if (request.method === "PUT") {
+    if (request.headers.get("Origin") !== url.origin) return say(403, "refused");
     const type = request.headers.get("Content-Type") ?? "";
     const limit = (avatar ? 5 : 8) * MB;
     const size = Number(request.headers.get("Content-Length"));
-    if (!TYPES.includes(type)) return say(415, "only jpeg, png and webp");
-    if (!(size > 0)) return say(411, "how big is it?");
-    if (size > limit) return say(413, "too big");
-    if (await isFull(bucket, size)) return say(507, "no room left");
+    if (!TYPES.includes(type)) return say(415, "refused");
+    if (!(size > 0)) return say(411, "refused");
+    if (size > limit) return say(413, "refused");
+    if (await isFull(bucket, size)) return say(507, "storage-full");
     const body = await request.arrayBuffer();
-    if (!body.byteLength || body.byteLength > limit) return say(413, "too big, or empty");
+    if (!body.byteLength || body.byteLength > limit) return say(413, "refused");
+    if (!isFine(new Uint8Array(body), type)) return say(415, "refused");
+    const room = await ask(env, "/rest/v1/rpc/claim", { path, size: body.byteLength }, who.token);
+    if (!room.ok) {
+      const { code, message } = (await room.json().catch(() => ({}))) as { code?: string; message?: string };
+      throw new Refusal(code === "P0001" ? 409 : 400, code === "P0001" && message ? message : "refused");
+    }
     const saved = await bucket.put(path, body, {
       httpMetadata: { contentType: type },
       onlyIf: { etagDoesNotMatch: "*" },
     });
-    if (!saved) return say(409, "already there");
-    used.bytes += body.byteLength;
+    // asked twice, because the first answer got lost
+    if (saved) used.bytes += body.byteLength;
     return say(201, "saved");
   }
 
-  if (request.method === "DELETE") {
-    await bucket.delete(path);
-    return new Response(null, { status: 204 });
-  }
-
-  return say(405, "GET, PUT or DELETE");
+  return say(405, "refused");
 }

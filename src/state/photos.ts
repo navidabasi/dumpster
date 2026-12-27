@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { backend } from "@/data";
+import { fetchPhoto } from "@/data/outbox";
 
 // Saved photos are stored by path; an <img> needs an address. Addresses are looked up once, when a
 // photo is first shown, and forgotten on sign out.
@@ -18,17 +18,17 @@ async function look(path: string): Promise<void> {
   if (asked.has(path) || addresses.has(path)) return;
   asked.add(path);
   try {
-    const url = await (await backend()).fileUrl(path);
-    if (asked.has(path)) set(path, url);
+    const blob = await fetchPhoto(path);
+    if (asked.has(path)) showPhotoFrom(path, blob);
   } catch {
     // offline, most likely: ask again next time it is shown
   }
   asked.delete(path);
 }
 
-/** Uses a photo we just sent, so it does not have to be downloaded again. */
-export function showPhotoFrom(path: string, blob: Blob | undefined): void {
-  if (!blob || addresses.has(path)) return;
+/** Shows a photo from the file itself. */
+export function showPhotoFrom(path: string, blob: Blob): void {
+  if (addresses.has(path)) return;
   const url = URL.createObjectURL(blob);
   ours.add(url);
   set(path, url);

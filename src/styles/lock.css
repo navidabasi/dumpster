@@ -1,0 +1,177 @@
+/* The lock, and the digits it shares with the card that sets the code. */
+
+/* From the first moment, and while the app is out of sight: phones keep a picture of it for the list of open apps. */
+html[data-locked] .dz > :not(.lock) {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.dz .lock {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  box-sizing: border-box;
+  padding: calc(var(--sat) + 24px) 24px calc(var(--sab) + 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--out);
+  outline: 0;
+  overflow: hidden auto;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: riseIn 0.2s ease-out;
+}
+.dz .lockLogo {
+  font-size: 58px;
+  line-height: 1.25;
+}
+/* the logo's own margin belongs to its ink, see base.css */
+.dz .lock .lockLogo + * {
+  margin-top: 30px;
+}
+.dz .lockSay {
+  margin: 0 0 22px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.dz .lockLink {
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 0 18px;
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.dz .lockForgot {
+  width: min(330px, 100%);
+  display: grid;
+  text-align: center;
+}
+.dz .lockForgot h2 {
+  margin: 0 0 8px;
+  font-size: 23px;
+  font-weight: 700;
+}
+.dz .lockForgot p {
+  margin: 0 0 24px;
+  font-size: 17px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.dz .lockGo {
+  height: 54px;
+  border-radius: 16px;
+  background: var(--out);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.dz .codePad {
+  display: grid;
+  justify-items: center;
+}
+.dz .codeDots {
+  margin: 0;
+  display: flex;
+  gap: 16px;
+}
+.dz .codeDots i {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.dz .codeDots i[data-on="true"] {
+  background: currentColor;
+}
+.dz .codeDots.no {
+  animation: codeNo 0.36s ease-out;
+}
+@keyframes codeNo {
+  20% {
+    transform: translateX(-12px);
+  }
+  45% {
+    transform: translateX(9px);
+  }
+  70% {
+    transform: translateX(-5px);
+  }
+}
+.dz .codeWord {
+  min-height: 24px;
+  margin: 12px 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.dz .codeKeys {
+  display: grid;
+  grid-template-columns: repeat(3, 74px);
+  gap: 12px 20px;
+  justify-items: center;
+  align-items: center;
+}
+.dz .codeKeys > button:not(.key) {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  font-size: 29px;
+  font-weight: 500;
+  touch-action: manipulation;
+  transition: scale 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.dz .codeKeys > button:not(.key)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0.11;
+  transition: opacity 0.25s;
+}
+.dz .codeKeys > button:not(.key):active::before {
+  opacity: 0.3;
+  transition: none;
+}
+.dz .codeKeys > button:disabled {
+  opacity: 0.45;
+}
+.dz .codeKeys .key {
+  width: 74px;
+  height: 74px;
+}
+@media (max-height: 640px) {
+  .dz .lockLogo {
+    font-size: 44px;
+  }
+  .dz .lockSay {
+    margin-bottom: 12px;
+  }
+  .dz .codeWord {
+    margin: 6px 0;
+  }
+  .dz .codeKeys {
+    grid-template-columns: repeat(3, 60px);
+    gap: 8px 22px;
+  }
+  .dz .codeKeys > button:not(.key),
+  .dz .codeKeys .key {
+    width: 60px;
+    height: 60px;
+  }
+  .dz .lockLink {
+    margin-top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dz .codeDots.no {
+    animation: none;
+  }
+}

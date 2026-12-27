@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 import { openGate } from "@/state/account";
+import { useWords } from "@/state/lang";
 import { goWrite, openSearch } from "@/state/nav";
+import { goOwn } from "@/state/sharing";
 import { setState, shown, useApp } from "@/state/store";
 import type { Theme } from "@/lib/themes";
 import { Icon } from "../icon";
 import { Face } from "../photos";
-import { Tabs } from "../tabs";
+import { OwnKey, Tabs, visitWord } from "../tabs";
 import { GlowEntry } from "./entry";
 import { Edge, Layer, LayerNote, ROCK } from "./layers";
 import { GlowMonth } from "./month";
@@ -14,17 +16,21 @@ import { Cord, GlowWrite } from "./write";
 /** Spotlight, lights on, wax and landfill share one layout; in the landfill every dump is a layer of soil. */
 export function GlowTheme({ theme, away }: { theme: Theme; away: boolean }) {
   const month = useApp((s) => s.view === "month");
+  const visitor = useApp((s) => s.visit !== null);
+  const guest = useApp((s) => s.ready && !s.account);
   const covered = useApp((s) => s.view === "month" || s.photo !== null || s.gate !== null);
   const land = useApp((s) => s.theme === "landfill");
   const wax = covered ? undefined : theme.wax;
   return (
-    <div className={`shell glowShell${away ? " away" : ""}${month ? " cal" : ""}`}>
+    <div
+      className={`shell glowShell${away ? " away" : ""}${month ? " cal" : ""}${guest ? " guest" : ""}${visitor ? " visitor" : ""}`}
+    >
       <GlowHeader theme={theme} />
       <main className="glowPage" data-scroll="1">
         <div className="pageIn">
           {/* the engine puts its canvas in here */}
           <div className="wall" data-wall="1" aria-hidden="true" style={{ opacity: theme.lamp }} />
-          <GlowWrite theme={theme} wax={wax} land={land} />
+          {visitor ? null : <GlowWrite theme={theme} wax={wax} land={land} />}
           <Dumps theme={theme} wax={wax} land={land} />
           <section className="endSpacer" style={land ? { background: ROCK } : undefined}>
             {land ? <Edge seed={5} fill={ROCK} /> : null}
@@ -32,20 +38,33 @@ export function GlowTheme({ theme, away }: { theme: Theme; away: boolean }) {
         </div>
       </main>
       {month ? <GlowMonth theme={theme} /> : null}
-      <Tabs />
+      {visitor ? <OwnKey /> : <Tabs />}
     </div>
   );
 }
 
 function Dumps({ theme, wax, land }: { theme: Theme; wax?: string; land: boolean }) {
   const dumps = useApp((s) => s.dumps);
+  const theirs = useApp((s) => s.theirs);
   const sift = useApp((s) => s.sift);
-  const loading = useApp((s) => s.account !== null && !s.loaded);
+  const visit = useApp((s) => s.visit);
+  const loading = useApp((s) => (s.account !== null && !s.loaded) || s.visit === "opening");
   const fresh = useApp((s) => s.fresh);
-  const list = useMemo(() => shown({ dumps, sift }), [dumps, sift]);
+  const list = useMemo(() => shown({ dumps, theirs, sift }), [dumps, theirs, sift]);
+
+  const all = useWords();
+  const t = all.timeline;
 
   if (!list.length) {
-    const words = emptyLine(sift, loading);
+    const words = loading
+      ? t.loading
+      : visit
+        ? visitWord(all, visit)
+        : sift === "fav"
+          ? t.noFavorites
+          : sift
+            ? t.emptyFolder
+            : t.nothing;
     if (land) return <LayerNote words={words} />;
     return (
       <section className="gsec" data-secn="1">
@@ -65,16 +84,22 @@ function Dumps({ theme, wax, land }: { theme: Theme; wax?: string; land: boolean
   );
 }
 
-function emptyLine(sift: string | null, loading: boolean): string {
-  if (loading) return "loading your timeline...";
-  if (sift === "fav") return "no favorites yet. tap the heart on any dump.";
-  return sift ? "nothing in this folder yet." : "nothing here yet. write your first dump.";
-}
-
 function GlowHeader({ theme }: { theme: Theme }) {
+  const visitor = useApp((s) => s.visit !== null);
   const ready = useApp((s) => s.ready);
   const signed = useApp((s) => s.account !== null);
   const menu = useApp((s) => s.sheet === "menu" || s.sheet === "hint");
+  const { header: t, gate } = useWords();
+  if (visitor)
+    return (
+      <header className="top">
+        <div />
+        <button type="button" onClick={goOwn} dir="ltr" className="script logo small">
+          dumpster.
+        </button>
+        <div />
+      </header>
+    );
   return (
     <header className="top">
       <div>
@@ -83,37 +108,31 @@ function GlowHeader({ theme }: { theme: Theme }) {
             type="button"
             className="face"
             onClick={() => setState({ sheet: "profile" })}
-            aria-label="Your profile"
-            title="Your profile"
+            aria-label={t.profile}
+            title={t.profile}
           >
             <Face />
           </button>
         ) : null}
         {ready && !signed ? (
           <button type="button" className="signUpB" onClick={openGate}>
-            sign up
+            {gate.signUp}
           </button>
         ) : null}
       </div>
-      <button type="button" onClick={goWrite} aria-label="dumpster, write something" className="script logo small">
+      <button type="button" onClick={goWrite} dir="ltr" aria-label={t.toWriting} className="script logo small">
         dumpster.
       </button>
       <div>
-        <button
-          type="button"
-          className="topKey"
-          onClick={openSearch}
-          aria-label="Search your dumps"
-          title="Search (Cmd/Ctrl + K)"
-        >
+        <button type="button" className="topKey" onClick={openSearch} aria-label={t.search} title={t.searchKeys}>
           <Icon name="search" size={20} />
         </button>
         <button
           type="button"
           className="topKey wide"
           onClick={() => setState({ sheet: "looks" })}
-          aria-label="Change the theme"
-          title="Change the theme"
+          aria-label={t.theme}
+          title={t.theme}
         >
           <span className="themeDot" style={{ background: theme.dot }} />
         </button>
@@ -122,7 +141,7 @@ function GlowHeader({ theme }: { theme: Theme }) {
           className="topKey"
           onClick={() => setState({ sheet: "menu" })}
           aria-expanded={menu}
-          aria-label="Menu"
+          aria-label={t.menu}
         >
           <Icon name="burger" size={24} />
         </button>

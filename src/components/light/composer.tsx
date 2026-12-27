@@ -1,7 +1,10 @@
 import type { CSSProperties, UIEvent } from "react";
-import { penSize } from "@/lib/text";
+import type { Dump } from "@/data/types";
+import { dirOf, penSize } from "@/lib/text";
 import { dumpIt } from "@/state/dumps";
-import { displayName, useApp } from "@/state/store";
+import { useWords } from "@/state/lang";
+import { nameOf } from "@/state/sharing";
+import { displayName, useApp, writerOf } from "@/state/store";
 import { COMPOSER_ID, ComposerKeys, useComposer } from "../composer-tools";
 import { DraftDeal, DraftReel, Face } from "../photos";
 
@@ -13,12 +16,22 @@ export function markCut({ currentTarget: box }: UIEvent<HTMLTextAreaElement>) {
 export const fontSize = (length: number, print: boolean): CSSProperties =>
   ({ "--fs": penSize(length, !print) }) as CSSProperties;
 
-export function PostHead({ date }: { date: string }) {
-  const name = useApp((s) => (s.account ? displayName(s) : "you"));
+/** Who and when, on top of a print. */
+export function PostHead({ date, dump }: { date: string; dump?: Dump }) {
+  const own = useApp(displayName);
+  const person = useApp((s) => dump && writerOf(s, dump));
+  // a link doesn't tell who wrote it
+  if (dump?.by && !person)
+    return (
+      <div className="postHead">
+        <time>{date}</time>
+      </div>
+    );
+  const name = person ? nameOf(person) : own;
   return (
     <div className="postHead">
       <span className="postFace" aria-hidden="true">
-        <Face />
+        <Face person={person} />
       </span>
       <b>{name}</b>
       <time>{date}</time>
@@ -31,27 +44,34 @@ export function LightComposer({ print }: { print: boolean }) {
   const draft = useApp((s) => s.draft);
   const notice = useApp((s) => (s.view === "write" ? s.notice : ""));
   const post = print && draft.length > 0;
+  const words = useWords();
+  const t = words.write;
 
   return (
     <section className="snapSection" data-secn="0">
       <div className="sectionInner">
         <div className="titleBlock">
-          <h1>dumpster.</h1>
+          <h1 dir="ltr">dumpster.</h1>
           <p>
-            dump your ideas, thoughts, or journal. <br />
-            write it, add photos, get it out.
+            {t.about[0]} <br />
+            {t.about[1]}
           </p>
         </div>
         <div className="composerWrap">
           <span className="railAt" data-rail="1" aria-hidden="true" />
-          <div className="lineDate todayMark">today</div>
+          <div className="lineDate todayMark">{words.dates.today}</div>
           <article className={`pen${busy ? " setting" : ""}${post ? " pics" : ""}`} data-card="1">
-            {print ? <PostHead date="today" /> : null}
+            {print ? <PostHead date={words.dates.today} /> : null}
             {post ? <DraftReel photos={draft} /> : null}
             <label htmlFor={COMPOSER_ID} className="penLabel">
-              what&apos;s on your mind?
+              {t.mind}
             </label>
-            <div className={text ? "grow" : "grow void"} data-v={text} style={fontSize(text.length, print)}>
+            <div
+              className={text ? "grow" : "grow void"}
+              dir={dirOf(text)}
+              data-v={text}
+              style={fontSize(text.length, print)}
+            >
               <textarea {...box} onScroll={markCut} />
             </div>
             {!print && draft.length ? <DraftDeal photos={draft} /> : null}
@@ -63,13 +83,13 @@ export function LightComposer({ print }: { print: boolean }) {
                 onClick={() => void dumpIt()}
                 disabled={busy || (!text.trim() && !draft.length)}
               >
-                {busy ? "dumping..." : "dump it."}
+                {busy ? t.dumping : t.dump}
               </button>
             </div>
           </article>
         </div>
         <div className="metaBar">
-          <span>Ctrl/Cmd + Enter to dump</span>
+          <span>{t.keys}</span>
         </div>
         {notice ? (
           <p className="notice" role="status">

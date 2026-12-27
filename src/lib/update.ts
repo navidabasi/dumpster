@@ -1,18 +1,47 @@
-/** The files a page is made of. Their names carry a hash, so a new version always has new ones. */
-const filesOf = (page: Document): string[] =>
-  [...page.querySelectorAll("script[src], link[href]")]
-    .map((node) => node.getAttribute("src") ?? node.getAttribute("href") ?? "")
-    .filter((name) => name.startsWith("/_next/static/"));
+/** Keeps the app on this phone, so it opens without a connection, and hears about new versions. See scripts/sw.js. */
 
-/** Whether there is a newer version than the one on screen. Without a connection: not that we know. */
-export async function isOutdated(): Promise<boolean> {
-  try {
-    // asks the server every time, and leaves the browser with the new page for when it reloads
-    const answer = await fetch("/", { cache: "no-cache" });
-    if (!answer.ok) return false;
-    const here = new Set(filesOf(document));
-    return filesOf(new DOMParser().parseFromString(await answer.text(), "text/html")).some((name) => !here.has(name));
-  } catch {
-    return false;
-  }
+let found: ServiceWorkerRegistration | undefined;
+
+/** Calls back when a new version is here, whole, and only has to be switched on. */
+export function watchForUpdates(ready: () => void): () => void {
+  if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return () => {};
+  const phone = navigator.serviceWorker;
+  // the first one ever is not an update
+  const look = (worker: ServiceWorker | null) => {
+    if (worker?.state === "installed" && phone.controller) ready();
+  };
+  const follow = () => {
+    const fresh = found?.installing;
+    fresh?.addEventListener("statechange", () => look(fresh));
+  };
+  const check = () => {
+    if (!document.hidden) found?.update().catch(() => {}); // no connection: next time
+  };
+  phone
+    .register("/sw.js", { updateViaCache: "none" })
+    .then(async (registration) => {
+      found = registration;
+      look(found.waiting);
+      follow();
+      found.addEventListener("updatefound", follow);
+      check();
+      const { active } = await phone.ready;
+      const paths = performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname);
+      active?.postMessage({ keep: [...new Set(paths)] });
+    })
+    .catch(() => {}); // some private windows: then it is a website like any other
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("online", check);
+  return () => {
+    document.removeEventListener("visibilitychange", check);
+    window.removeEventListener("online", check);
+  };
+}
+
+/** Switches it on. What they were writing is kept, see state/draft.ts. */
+export function takeUpdate(): void {
+  const again = () => location.reload();
+  if (!found?.waiting) return again();
+  navigator.serviceWorker.addEventListener("controllerchange", again, { once: true });
+  found.waiting.postMessage("go");
 }

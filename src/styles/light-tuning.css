@@ -12,7 +12,7 @@
   -webkit-font-smoothing: antialiased;
   font-size: 16px;
   font-weight: 400;
-  text-align: left;
+  text-align: start;
 }
 :where(.o) * {
   box-sizing: border-box;
@@ -39,9 +39,9 @@
 }
 .o .theaterMask {
   will-change: auto;
-  --spot-x: 50cqi;
+  --spot-x: 50vw;
   --spot-y: min(calc(var(--H) * 0.54), 500px);
-  --spot-rx: min(56cqi, 620px);
+  --spot-rx: min(56vw, 620px);
   --spot-ry: min(calc(var(--H) * 0.48), 430px);
 }
 .o .snapScroller {
@@ -112,7 +112,7 @@
 .o .gridCardBody {
   border: 0;
   background: none;
-  text-align: left;
+  text-align: start;
   font: inherit;
   font-size: 0.95rem;
   line-height: 1.65;
@@ -142,7 +142,7 @@
     filter: blur(3px);
   }
 }
-@container (max-width:480px) {
+@media (max-width: 480px) {
   .o .calScroll {
     padding: 76px 14px 30px;
     scrollbar-width: none;
@@ -185,8 +185,8 @@
 .o .grow textarea {
   /* a little wider than the words, so a click just beside them counts too */
   width: calc(100% + 14px);
-  margin-left: -14px;
-  padding-left: 14px;
+  margin-inline-start: -14px;
+  padding-inline-start: 14px;
   height: 100%;
   overflow-y: auto;
   caret-color: #ffcf8f;
@@ -563,7 +563,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 18px 0 0 -11px;
+  margin-block: 18px 0;
+  margin-inline: -11px 0;
   color: rgba(255, 250, 242, 0.88);
 }
 .o .timelineActions {
@@ -576,7 +577,7 @@
   color: rgba(255, 250, 242, 0.88);
 }
 .o .timelineActions .keys:last-child .dumpIt {
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 .o .dumpIt {
   height: 46px;
@@ -605,7 +606,7 @@
 }
 .o .signUp {
   height: 40px;
-  margin-left: -10px;
+  margin-inline-start: -10px;
   padding: 0 10px;
   border-radius: 10px;
   font-size: 0.95rem;
@@ -622,7 +623,7 @@
 /* one line for the whole timeline; it only ever fades at its two ends */
 .o .railAt {
   position: absolute;
-  left: var(--rail-x);
+  inset-inline-start: var(--rail-x);
   top: 0;
   width: 2px;
   height: 1px;
@@ -698,8 +699,8 @@
   white-space: nowrap;
 }
 .o .minis {
-  margin-left: auto;
-  padding-right: 12px;
+  margin-inline-start: auto;
+  padding-inline-end: 12px;
   display: flex;
 }
 .o .minis img {
@@ -713,14 +714,14 @@
   box-sizing: border-box;
 }
 .o .minis img + img {
-  margin-left: -15px;
+  margin-inline-start: -15px;
 }
 .o .cardDeleteButton {
   width: 40px;
   height: 40px;
   border-radius: 12px;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
 }
 .o .gridCard:hover .cardDeleteButton,
 .o .cardDeleteButton:focus-visible {
@@ -735,17 +736,17 @@
 }
 .o.skLight .checkbox {
   top: 12px;
-  right: 0;
+  inset-inline-end: 0;
 }
 .o.skLight .cardDeleteButton {
   top: 6px;
-  right: -8px;
+  inset-inline-end: -8px;
 }
 .o .gridCard .cover {
   display: none;
 }
 .o .gridCardDate {
-  padding-right: 44px;
+  padding-inline-end: 44px;
 }
 .o .gridCardBody {
   flex: 0 1 auto;
@@ -800,7 +801,7 @@
 .o.skPrint .penLabel {
   position: absolute;
   z-index: 1;
-  left: 46px;
+  inset-inline-start: 46px;
   top: 88px;
   margin: 0;
 }
@@ -865,11 +866,15 @@
   color: #3a2c31;
 }
 .o.skPrint .penRow {
-  margin-right: 0;
+  margin-inline-end: 0;
 }
 .o.skPrint .pics :is(.penRow, .timelineActions) {
   height: 60px;
   margin-top: 4px;
+}
+.o.skPrint .held {
+  margin: 12px 6px 0;
+  color: #3a2c31;
 }
 .o.skPrint .lineDate {
   display: none;
@@ -953,12 +958,11 @@
 }
 .o.skPrint .gridCardDate {
   position: absolute;
-  right: 20px;
+  inset-inline-end: 20px;
   bottom: 7px;
-  padding: 0;
-  font-family: var(--script), "Segoe Script", cursive;
+  font-family: var(--script), var(--script-fa), "Segoe Script", cursive;
   font-weight: 400;
-  font-size: 1.75rem;
+  font-size: 1.4rem;
   line-height: 1.5;
   color: #2f2329;
   text-transform: lowercase;
@@ -972,6 +976,13 @@
 .o.skPrint .gridCardBody {
   margin-bottom: 26px;
 }
+/* the words stay clear of the button; its side goes with the page, not with the language of the words */
+.o.skPrint .cardDeleteButton ~ .gridCardBody {
+  padding-right: 44px;
+}
+html[dir="rtl"] .o.skPrint .cardDeleteButton ~ .gridCardBody {
+  padding: 0 0 0 44px;
+}
 .o.skPrint .minis {
   display: none;
 }
@@ -980,7 +991,7 @@
 }
 .o.skPrint .gridCard > .checkbox {
   top: -9px;
-  right: -9px;
+  inset-inline-end: -9px;
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -993,7 +1004,7 @@
 }
 .o.skPrint .gridCard > .cardDeleteButton {
   top: 16px;
-  right: 16px;
+  inset-inline-end: 16px;
   color: #fffdf6 !important;
   background: rgba(24, 10, 14, 0.55) !important;
 }
@@ -1062,14 +1073,14 @@
   color: #2a1d27 !important;
   background: rgba(255, 253, 246, 0.8) !important;
 }
-@container (max-width:980px) {
+@media (max-width: 980px) {
   .o:not(.skPrint) .pen,
   .o:not(.skPrint) .timelineCard {
-    padding-left: 30px;
-    padding-right: 30px;
+    padding-inline-start: 30px;
+    padding-inline-end: 30px;
   }
 }
-@container (max-width:480px) {
+@media (max-width: 480px) {
   .o .todayMark,
   .o .thread {
     display: none;
@@ -1112,8 +1123,8 @@
   }
   .o.skLight .pen,
   .o.skLight .timelineCard {
-    padding-left: 14px;
-    padding-right: 14px;
+    padding-inline-start: 14px;
+    padding-inline-end: 14px;
   }
   .o.skLight .pen::before,
   .o.skLight .timelineCard::before {
@@ -1153,7 +1164,7 @@
     padding-top: 58px;
   }
   .o.skPrint .penLabel {
-    left: 34px;
+    inset-inline-start: 34px;
     top: 82px;
   }
   .o.skPrint .gridCard {
@@ -1177,10 +1188,10 @@
   gap: 2px;
 }
 .o.skPrint .titleBlock h1 {
-  font-size: clamp(2.4rem, 4cqi, 3.4rem);
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
 }
 .o.skPrint .titleBlock p {
-  font-size: clamp(0.95rem, 1.35cqi, 1.12rem);
+  font-size: clamp(0.95rem, 1.35vw, 1.12rem);
 }
 .o.skPrint .titleBlock br {
   display: none;
@@ -1193,7 +1204,7 @@
 .o.skPrint .metaBar {
   display: none;
 }
-@container (max-width:480px) {
+@media (max-width: 480px) {
   .o .metaBar {
     padding: 0;
   }
@@ -1235,7 +1246,7 @@
 .o.day.skPrint .gridCard:hover .gridCardBody {
   color: #2a1d27;
 }
-@container (max-width:760px) {
+@media (max-width: 760px) {
   .dz .sf {
     flex: 0 0 172px !important;
     width: 172px !important;
@@ -1246,33 +1257,34 @@
     width: 44px !important;
   }
   .dz .blob .deal[data-n] {
-    --w: 29cqi;
-    --lap: -7cqi;
+    --w: 29vw;
+    --lap: -7vw;
   }
   .dz .blob .deal[data-n="1"] {
-    --w: 56cqi;
+    --w: 56vw;
   }
   .dz .blob .deal[data-n="2"] {
-    --w: 37cqi;
-    --lap: -3cqi;
+    --w: 37vw;
+    --lap: -3vw;
   }
   .dz .blob .deal[data-n="4"] {
-    --w: 27cqi;
-    --lap: -12.5cqi;
+    --w: 27vw;
+    --lap: -12.5vw;
   }
   .dz .blob .deal[data-n="5"] {
-    --w: 26cqi;
-    --lap: -14.5cqi;
+    --w: 26vw;
+    --lap: -14.5vw;
   }
 }
-@container (max-width:760px) {
+@media (max-width: 760px) {
   .dz .blob .acts {
-    margin: auto 6px 0 2px;
+    margin-block: auto 0;
+    margin-inline: 2px 6px;
   }
 }
 /* short laptop windows: the whole composer fits, button included */
 @media (max-height: 800px) {
-  @container (min-width:761px) {
+  @media (min-width: 761px) {
     .o .snapSection[data-secn="0"] {
       padding-top: 84px;
       min-height: 0;

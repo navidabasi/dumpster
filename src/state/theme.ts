@@ -1,4 +1,4 @@
-import { backend } from "@/data";
+import { change } from "@/data/outbox";
 import { readTheme, type SavedTheme, THEME_KEY } from "@/lib/theme-storage";
 import { type ThemeName, THEMES } from "@/lib/themes";
 import { calm } from "./rig";
@@ -12,9 +12,14 @@ function paint(name: ThemeName): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 }
 
-function putOn(name: ThemeName): void {
+/** Only for this visit: someone else's dump comes in the theme they wrote it in. */
+export function wear(name: ThemeName): void {
   setState({ theme: name, selecting: false, chosen: {}, edit: null, pop: null });
   paint(name);
+}
+
+function putOn(name: ThemeName): void {
+  wear(name);
   try {
     localStorage.setItem(THEME_KEY, JSON.stringify({ name, bg: THEMES[name].bg } satisfies SavedTheme));
   } catch {
@@ -33,11 +38,13 @@ export function restoreTheme(): void {
 
 export function pickTheme(name: ThemeName): void {
   putOn(name);
-  const { account, profile } = getState();
-  if (account && profile)
-    void backend()
-      .then((b) => b.saveTheme(account.uid, name))
-      .catch(() => {});
+  saveTheme();
+}
+
+/** The account remembers the theme that is on. */
+export function saveTheme(): void {
+  const { account, profile, theme } = getState();
+  if (account) change({ do: "theme", name: profile?.displayName ?? account.name, theme }).catch(() => {});
 }
 
 /** Which account still has to choose its theme. Stored, so closing the tab doesn't lose the question. */

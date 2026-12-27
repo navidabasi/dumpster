@@ -1,5 +1,8 @@
 import { ICONS, type IconName } from "@/lib/icons";
 
+/** These point somewhere, so they turn around where people read from right to left. */
+const POINTS = new Set<IconName>(["left", "right", "go", "exit", "enter", "lines"]);
+
 /**
  * Hearts fill up when their button is pressed, so those are styled by class. `line` draws a plain
  * outline instead, for menus and lists.
@@ -14,6 +17,7 @@ export function Icon({ name, size, line = false }: { name: IconName; size: numbe
   }
   return (
     <svg
+      className={POINTS.has(name) ? "points" : undefined}
       width={size}
       height={size}
       viewBox="0 0 24 24"

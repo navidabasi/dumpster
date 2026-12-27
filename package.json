@@ -10,15 +10,21 @@
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "test": "playwright test",
-    "test:files": "node --test tests/files.test.mjs",
-    "test:migrate": "node --test tests/migrate.test.mjs",
-    "test:rules": "npx --yes firebase-tools@16 emulators:exec --only firestore --project demo-dumpster \"node --test tests/rules/rules.test.mjs\""
+    "test:dates": "node --test tests/dates.test.mjs",
+    "test:server": "node --test tests/server.test.mjs tests/db.test.mjs"
   },
+  "browserslist": [
+    "chrome 90",
+    "edge 90",
+    "firefox 90",
+    "safari 15"
+  ],
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
-    "firebase": "^13.5.1",
+    "@fontsource-variable/playpen-sans-arabic": "^6.0.0",
+    "@fontsource-variable/vazirmatn": "^6.0.0",
     "jose": "^6.3.1",
     "next": "16.5.3",
     "react": "19.2.4",
@@ -26,8 +32,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
-    "@firebase/rules-unit-testing": "^6.0.0",
-    "@next/env": "16.5.3",
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.63.0",
     "@types/node": "^20",
     "@types/react": "^19",

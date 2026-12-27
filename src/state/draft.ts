@@ -1,13 +1,14 @@
 import { IMAGE_TYPES, MAX_PHOTO_BYTES, MAX_PHOTOS, type Folder, type PhotoFile } from "@/data/types";
 import { done, finished, openDb } from "@/data/idb";
 import { newId } from "@/lib/id";
+import { DRAFT_KEY as KEY } from "@/lib/late";
+import { shrink } from "@/lib/shrink";
+import { wordsNow } from "./lang";
 import { say } from "./nav";
 import { type DraftPhoto, getState, setState, type State } from "./store";
 
 // What you are writing outlives reloads, closed tabs and failed sign-ins. The words go into
 // localStorage on every key press, which is instant; photos are files, so they go into IndexedDB.
-
-const KEY = "dumpster:draft";
 
 type Saved = {
   /** The id the dump will have. Fixed before the first try, so trying again can't make two. */
@@ -20,8 +21,6 @@ type Saved = {
   photos: Omit<PhotoFile, "blob">[];
   /** They pressed "dump it." and only need to sign up. */
   waiting: boolean;
-  /** The words of a try whose answer never came. */
-  tried: string | null;
 };
 
 const blank = (): Saved => ({
@@ -32,7 +31,6 @@ const blank = (): Saved => ({
   folders: [],
   photos: [],
   waiting: false,
-  tried: null,
 });
 
 let saved = blank();
@@ -40,6 +38,7 @@ let saved = blank();
 let over = false;
 /** Whether localStorage took the draft; false in some private windows. */
 let stored = false;
+/** Photos on their way into the draft: a dump waits for them. */
 let photosBack: Promise<void> = Promise.resolve();
 let db: Promise<IDBDatabase> | null = null;
 
@@ -100,6 +99,10 @@ export function restoreDraft(): void {
   const { photos } = saved;
   setState({ text: saved.text, draftFav: saved.fav, draftFolder: saved.folder, folders: saved.folders });
   if (photos.length) photosBack = bringPhotosBack(photos);
+  // another tab dumped what is on this page too: whatever is written here now is a new one
+  addEventListener("storage", (event) => {
+    if (event.key === KEY && !saved.waiting && savedElsewhere(true)) saved = { ...saved, id: newId() };
+  });
 }
 
 async function bringPhotosBack(photos: Saved["photos"]): Promise<void> {
@@ -128,8 +131,8 @@ export function setWaiting(waiting: boolean): void {
 }
 
 /** Two tabs can hold the same waiting dump and both get signed in. True if the other one saved it. */
-export function savedElsewhere(): boolean {
-  if (!saved.waiting || !stored) return false;
+export function savedElsewhere(always = false): boolean {
+  if (!(saved.waiting || always) || !stored) return false;
   try {
     const found = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null;
     return found?.id !== saved.id;
@@ -142,17 +145,6 @@ export function savedElsewhere(): boolean {
 export function guestFoldersMoved(): void {
   saved = { ...saved, folders: [] };
   write();
-}
-
-/**
- * Called right before saving. Says whether exactly this dump was tried before. If the words changed
- * since, it gets a new id: should the first try turn up after all, both versions are kept.
- */
-export function markTried(body: string): boolean {
-  const again = saved.tried === body;
-  saved = { ...saved, id: saved.tried === null || again ? saved.id : newId(), tried: body };
-  write();
-  return again;
 }
 
 /** The dump is saved, or thrown away: start with an empty page. */
@@ -172,37 +164,30 @@ export function clearDraft(): void {
   setTimeout(() => draft.forEach((photo) => URL.revokeObjectURL(photo.url)), 3000);
 }
 
-/** The account turned a dump down after we thought it was saved: back into the composer with it. */
-export function putBack(body: string, photos: DraftPhoto[]): void {
-  const back = photos.map((photo) => ({ ...photo, url: URL.createObjectURL(photo.blob) }));
-  setState((s) => ({
-    text: [body, s.text].filter(Boolean).join("\n\n"),
-    draft: [...back, ...s.draft].slice(0, MAX_PHOTOS),
-  }));
-  if (back.length) void changePhotos((store) => back.forEach((photo) => store.put(photo.blob, photo.id)));
-}
-
-/** The photos among these files that fit in a dump that has `taken` already. Says so when some don't. */
-export function fitting(files: File[], taken: number): PhotoFile[] {
-  const good = files.filter((file) => IMAGE_TYPES.includes(file.type) && file.size > 0 && file.size <= MAX_PHOTO_BYTES);
-  const added = good
-    .slice(0, Math.max(0, MAX_PHOTOS - taken))
-    .map((file) => ({ id: newId(), type: file.type, size: file.size, blob: file }));
-  if (added.length < files.length) {
-    say(
-      good.length < files.length
-        ? "photos can be JPG, PNG or WEBP, up to 8MB each."
-        : `up to ${MAX_PHOTOS} photos in one dump.`,
-    );
+/** The photos among these files that fit in a dump that has `taken` already, made small. Says so when some don't. */
+export async function fitting(files: File[], taken: number): Promise<PhotoFile[]> {
+  const good = files.filter((file) => IMAGE_TYPES.includes(file.type) && file.size > 0);
+  const added: PhotoFile[] = [];
+  let broken = files.length - good.length;
+  // one after the other: a phone can't hold five open photos at once
+  for (const file of good.slice(0, Math.max(0, MAX_PHOTOS - taken))) {
+    const blob = await shrink(file).catch(() => null);
+    if (blob && blob.size <= MAX_PHOTO_BYTES) added.push({ id: newId(), type: blob.type, size: blob.size, blob });
+    else broken++;
   }
+  if (added.length < files.length) say(broken ? wordsNow().say.photoKinds : wordsNow().say.photoCount(MAX_PHOTOS));
   return added;
 }
 
-export function addPhotos(files: File[]): void {
-  const { draft } = getState();
-  const added = fitting(files, draft.length).map((photo) => ({ ...photo, url: URL.createObjectURL(photo.blob) }));
+export const addPhotos = (files: File[]): Promise<void> => (photosBack = photosBack.then(() => add(files)));
+
+async function add(files: File[]): Promise<void> {
+  const added = (await fitting(files, getState().draft.length)).map((photo) => ({
+    ...photo,
+    url: URL.createObjectURL(photo.blob),
+  }));
   if (!added.length) return;
-  setState({ draft: [...draft, ...added] });
+  setState((s) => ({ draft: [...s.draft, ...added].slice(0, MAX_PHOTOS) }));
   void changePhotos((store) => added.forEach((photo) => store.put(photo.blob, photo.id)));
 }
 

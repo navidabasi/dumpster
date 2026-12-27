@@ -31,6 +31,7 @@ test("folders: make one, file a dump, filter by it, delete it and keep the dump"
   await app.tab("timeline");
   await expect(app.lit).toContainText("home thing");
   await expect(app.lit.locator(".named")).toHaveCount(0);
+  await app.still();
   await app.lit.getByRole("button", { name: "Edit this dump" }).click();
   await app.lit.getByRole("button", { name: "Put it in a folder" }).click();
   await page.getByLabel("New folder name").fill("home");
@@ -262,4 +263,16 @@ test("quick arrow keys each count, even while the page is still moving", async (
   await expect(app.lit).toContainText("dump number 4.");
   for (let k = 0; k < 3; k++) await page.keyboard.press("ArrowUp");
   await expect(app.lit).toContainText("dump number 1.");
+});
+
+test("an empty box starts them off with another sentence after every dump", async ({ app }) => {
+  await app.withDumps();
+  await expect(app.box).toHaveAttribute("placeholder", /^.+\.\.\.$/);
+  const first = await app.box.getAttribute("placeholder");
+  await app.dump("one");
+  await expect(app.lit).toContainText("one");
+  await app.tab("write");
+  await expect(app.box).toHaveValue("");
+  await expect(app.box).toHaveAttribute("placeholder", /^.+\.\.\.$/);
+  expect(await app.box.getAttribute("placeholder")).not.toBe(first);
 });

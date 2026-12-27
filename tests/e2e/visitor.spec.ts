@@ -64,7 +64,7 @@ test("a failed sign-in explains itself and loses nothing", async ({ app, page })
   await app.gate.getByLabel("Email").fill("mia@example.com");
   await app.gate.getByLabel(/^Password/).fill("short");
   await page.keyboard.press("Enter");
-  await expect(app.gate.getByRole("alert")).toHaveText("at least 8 characters for the password.");
+  await expect(app.gate.getByRole("alert")).toHaveText("at least 10 characters for the password.");
 
   await expect(app.gate.getByRole("button", { name: "forgot your password?" })).toHaveCount(0);
   await app.gate.getByRole("button", { name: "sign in" }).click();

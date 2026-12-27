@@ -1,14 +1,16 @@
 "use client";
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef } from "react";
-import { connection } from "@/data/config";
 import { keepFullHeight } from "@/lib/full-height";
+import { arrived } from "@/lib/late";
 import { aimFor } from "@/lib/scenery";
 import { mount } from "@/lib/stage";
 import { playStartup } from "@/lib/startup-sound";
 import { DEFAULT_THEME, type Theme, THEMES } from "@/lib/themes";
 import { start } from "@/state/account";
 import { onKey } from "@/state/keys";
+import { restoreLang } from "@/state/lang";
+import { restoreLock } from "@/state/lock";
 import { restoreTheme } from "@/state/theme";
 import { letGo, lightIsOn, onPageWheel, scrollToSection, settle } from "@/state/nav";
 import { rig } from "@/state/rig";
@@ -17,6 +19,7 @@ import { Gate } from "./gate";
 import { GlowTheme } from "./glow/glow-theme";
 import { Sky } from "./glow/sky";
 import { LightTheme } from "./light/light-theme";
+import { LockPage } from "./lock-page";
 import { Cards } from "./sheets/cards";
 import { Sift } from "./sift";
 import { Update } from "./update";
@@ -63,12 +66,18 @@ export function Dumpster() {
   const gate = useApp((s) => s.gate);
   const gone = useApp((s) => s.gone);
   const photo = useApp((s) => s.photo);
+  const locked = useApp((s) => s.locked);
   const dump = useApp((s) => (s.photo === null ? undefined : shown(s)[Math.min(s.i, shown(s).length - 1)]));
   const theme = THEMES[name];
   const viewing = photo !== null && dump !== undefined && photo < dump.photos.length;
   const away = viewing || (gate !== null && !gone);
 
+  useLayoutEffect(restoreLang, []);
+  // a different one every visit, and the next one after every dump
+  useLayoutEffect(() => setState({ hint: Math.floor(Math.random() * 1000) }), []);
   useLayoutEffect(restoreTheme, []);
+  useLayoutEffect(restoreLock, []);
+  useEffect(arrived, []);
   useEffect(start, []);
   useEffect(() => {
     if (root.current) return run(root.current);
@@ -89,7 +98,7 @@ export function Dumpster() {
       {gate ? <Gate mode={gate} /> : null}
       {viewing ? <Viewer dump={dump} at={photo} theme={theme} /> : null}
       <Notice />
-      {connection === "none" ? <NotConnected /> : null}
+      {locked ? <LockPage /> : null}
       <Settle />
     </div>
   );
@@ -126,12 +135,16 @@ function run(root: HTMLElement): () => void {
     touched = true;
     onKey(event);
   };
+  // iPhones enlarge the page with two fingers whatever the page asks for; only photos may (see viewer.tsx)
+  const stay = (event: Event) => event.preventDefault();
+  document.addEventListener("gesturestart", stay);
   root.addEventListener("pointerdown", onPointer);
   root.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
   void document.fonts.ready.then(() => touched || scrollToSection(true));
 
   return () => {
+    document.removeEventListener("gesturestart", stay);
     root.removeEventListener("pointerdown", onPointer);
     root.removeEventListener("wheel", onWheel);
     window.removeEventListener("keydown", onKeyDown);
@@ -159,21 +172,6 @@ function Notice() {
     <div className="toastAt" role="status">
       {notice ? <p className="toast">{notice}</p> : null}
       <Update />
-    </div>
-  );
-}
-
-function NotConnected() {
-  return (
-    <div className="unplugged" role="alertdialog" aria-modal="true" aria-label="this app isn't connected yet">
-      <div>
-        <p className="script">dumpster.</p>
-        <h1>this app isn&apos;t connected yet</h1>
-        <p>
-          it was built without its Firebase keys, so there is nowhere to keep your dumps. the README in the project says
-          how to add them.
-        </p>
-      </div>
     </div>
   );
 }

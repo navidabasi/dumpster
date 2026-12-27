@@ -1,6 +1,6 @@
 import { closeGate } from "./account";
 import { closePhoto, closeSheet, openSearch, stepPhoto, turnPage } from "./nav";
-import { find } from "./rig";
+import { find, way } from "./rig";
 import { getState, setState } from "./store";
 
 /** Closes whatever is on top. Says whether there was anything. */
@@ -18,10 +18,10 @@ function closeTop(): boolean {
 
 export function onKey(event: KeyboardEvent): void {
   const s = getState();
-  if (s.hello) return;
+  if (s.hello || s.locked) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
-    if (!s.gate && s.photo === null) openSearch();
+    if (!s.gate && !s.visit && s.photo === null) openSearch();
     return;
   }
   if (event.key === "Escape") {
@@ -34,7 +34,7 @@ export function onKey(event: KeyboardEvent): void {
 
   const viewing = s.photo !== null;
   if (viewing && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
-    stepPhoto(event.key === "ArrowRight" ? 1 : -1);
+    stepPhoto(event.key === "ArrowRight" ? way() : -way());
     return;
   }
   if (event.key.toLowerCase() === "l" && s.view === "timeline") {

@@ -11,6 +11,9 @@ export const rig: {
 export const find = <T extends Element = HTMLElement>(selector: string): T | null =>
   rig.root?.querySelector<T>(selector) ?? null;
 
+/** 1 where the next thing is on the right, -1 where it is on the left. */
+export const way = (): 1 | -1 => (document.documentElement.dir === "rtl" ? -1 : 1);
+
 export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Position of the app on screen, and how much it is scaled (1 unless someone zoomed it). */

@@ -1,6 +1,7 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { type AvatarChange, IMAGE_TYPES, MAX_AVATAR_BYTES } from "@/data/types";
 import { saveProfile } from "@/state/account";
+import { wordsNow } from "@/state/lang";
 import { closeSheet } from "@/state/nav";
 import { usePhotoUrl } from "@/state/photos";
 import { displayName, useApp } from "@/state/store";
@@ -40,7 +41,7 @@ export function useProfile() {
       event.target.value = "";
       if (!file) return;
       if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_AVATAR_BYTES) {
-        setTrouble("photos can be JPG, PNG or WEBP, up to 5MB.");
+        setTrouble(wordsNow().profile.wrongFile);
         return;
       }
       put(file);
@@ -53,7 +54,7 @@ export function useProfile() {
         if (!answer.ok) throw new Error(String(answer.status));
         put(new File([await answer.blob()], `${drawn}.webp`, { type: "image/webp" }), drawn);
       } catch {
-        setTrouble("that face didn't load. try again.");
+        setTrouble(wordsNow().profile.noFace);
       }
     },
     removePhoto() {

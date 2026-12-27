@@ -1,6 +1,0 @@
-{
-  // Only for migrate-from-supabase.mjs: "remote" means the real bucket, not the pretend one on this computer.
-  "name": "dumpster-migrate",
-  "compatibility_date": "2026-12-01",
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "dumpster-files", "remote": true }]
-}

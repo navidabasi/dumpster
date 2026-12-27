@@ -623,7 +623,7 @@ function mount(root, look) {
       }
     }
   }
-  // the photo in the viewer keeps still: only the white edge nearest the pointer swells and warms. zoomed in, the pointer pans it
+  // the photo in the viewer keeps still: only the white edge nearest the pointer swells and warms. zoomed in, viewer.tsx says where it goes
   function lean(dt, still) {
     const e = els.tilt;
     if (!e) {
@@ -646,13 +646,19 @@ function mount(root, look) {
     tl.x += (Math.sign(nx) * inx * l - tl.x) * k;
     tl.y += (Math.sign(ny) * iny * l - tl.y) * k;
     tl.a += (Math.max(inx, iny) * l - tl.a) * k;
-    tl.z += ((zoom ? 2.1 : 1) - tl.z) * k;
-    const mx = b[2] * (tl.z - 1),
-      my = b[3] * (tl.z - 1);
-    tl.px += ((zoom ? clamp(-nx, -1, 1) * mx * on : 0) - tl.px) * k;
-    tl.py += ((zoom ? clamp(-ny, -1, 1) * my * on : 0) - tl.py) * k;
+    const f = (zoom && e.aim) || { z: 1, x: 0, y: 0 },
+      q = still || f.held ? 1 : 1 - Math.exp(-dt * 8),
+      left = Math.abs(f.z - tl.z) + (Math.abs(f.x - tl.px) + Math.abs(f.y - tl.py)) / 200;
+    tl.z += (f.z - tl.z) * q;
+    tl.px += (f.x - tl.px) * q;
+    tl.py += (f.y - tl.py) * q;
+    e.now = tl;
+    // drawn again at this size once it rests: until then it is a stretched picture of the small one
+    e.style.willChange = tl.z > 1.05 && left < 0.01 && !f.held ? "auto" : "";
     const tr =
-      tl.z > 1.002 ? `translate3d(${tl.px.toFixed(1)}px,${tl.py.toFixed(1)}px,0) scale(${tl.z.toFixed(3)})` : "";
+      Math.abs(tl.z - 1) > 0.002
+        ? `translate3d(${tl.px.toFixed(1)}px,${tl.py.toFixed(1)}px,0) scale(${tl.z.toFixed(3)})`
+        : "";
     if (tl.t !== tr) {
       tl.t = tr;
       e.style.transform = tr;

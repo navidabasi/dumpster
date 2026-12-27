@@ -1,0 +1,33 @@
+/* What languages that run from right to left need. The other files say start and end instead of left and
+   right, so the page turns around by itself; what is moved by a transform multiplies by --way. */
+:root {
+  --way: 1;
+}
+html[dir="rtl"] {
+  --way: -1;
+}
+html[dir="rtl"] .dz .points {
+  scale: -1 1;
+}
+
+/* A dump runs the way it was written, whatever language the app is in, and every paragraph for itself. */
+.dz :is(p, textarea, .gridCardBody)[dir] {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+/* Arabic letters hold hands: space between them breaks the words. They also reach higher and lower. */
+[dir="rtl"],
+[dir="rtl"] :not([dir="ltr"]) {
+  letter-spacing: 0 !important;
+}
+.dz :is(p, textarea, .grow, .editWords, .gridCardBody)[dir="rtl"] {
+  line-height: 1.6;
+}
+/* The spaces in handwriting come from the Latin letters, which are much wider apart. */
+html[dir="rtl"] :is(.dz .script, .dz .postHead time, .o.skPrint .gridCardDate) {
+  word-spacing: -0.3em;
+}
+/* Emails and passwords are typed from left to right, but start where the other fields do. */
+html[dir="rtl"] .dz .fieldIn input {
+  text-align: right;
+}

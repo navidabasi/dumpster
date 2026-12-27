@@ -1,20 +1,37 @@
-export type TroubleCode =
-  | "wrong-password"
-  | "email-in-use"
-  | "bad-email"
-  | "weak-password"
-  | "popup-closed"
-  | "popup-blocked"
-  | "other-sign-in"
-  | "disabled"
-  | "too-many"
-  | "offline"
-  | "not-set-up"
-  | "storage-full"
-  | "refused"
-  | "unknown";
+/** Everything that can go wrong with the account, sorted into things we can explain. worker/ uses the same names. */
+const CODES = [
+  "wrong-password",
+  "email-in-use",
+  "bad-email",
+  "weak-password",
+  "long-password",
+  "simple-password",
+  "own-password",
+  "leaked-password",
+  "popup-closed",
+  "disabled",
+  "confirm",
+  "old-link",
+  "old-invite",
+  "own-invite",
+  "folder-full",
+  "sign-in-again",
+  "gone",
+  "too-many",
+  "offline",
+  "unreachable",
+  "signed-out",
+  "not-set-up",
+  "storage-full",
+  "photos-missing",
+  "busy",
+  "refused",
+  "unknown",
+] as const;
+export type TroubleCode = (typeof CODES)[number];
 
-/** Anything that went wrong while talking to the account, already sorted into something we can explain. */
+export const isTrouble = (code: unknown): code is TroubleCode => CODES.includes(code as TroubleCode);
+
 export class Trouble extends Error {
   constructor(
     readonly code: TroubleCode,
@@ -25,23 +42,4 @@ export class Trouble extends Error {
   }
 }
 
-/** Short, because on the sign-up page they get one line. */
-const WORDS: Record<TroubleCode, string> = {
-  "wrong-password": "that email and password don't match.",
-  "email-in-use": "that email has an account. sign in instead.",
-  "bad-email": "that email doesn't look right.",
-  "weak-password": "at least 8 characters for the password.",
-  "popup-closed": "the google window closed. try again?",
-  "popup-blocked": "google's window was blocked. allow pop-ups.",
-  "other-sign-in": "that email signs in another way.",
-  disabled: "this account is switched off.",
-  "too-many": "too many tries. wait a few minutes.",
-  offline: "you're offline. try again in a moment.",
-  "not-set-up": "this way in isn't set up yet.",
-  "storage-full": "there's no room left to save that.",
-  refused: "that didn't save. try again in a moment.",
-  unknown: "something went wrong. try again.",
-};
-
 export const codeOf = (error: unknown): TroubleCode => (error instanceof Trouble ? error.code : "unknown");
-export const wordsFor = (error: unknown): string => WORDS[codeOf(error)];

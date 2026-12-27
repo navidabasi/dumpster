@@ -50,9 +50,10 @@ export type Theme = {
   wash: string;
 };
 
-const FIGTREE = "'Figtree Variable', Figtree, 'Avenir Next', 'Segoe UI', sans-serif";
-const INTER = "'Inter Variable', Inter, 'Avenir Next', 'Segoe UI', sans-serif";
-const GABARITO = "'Gabarito Variable', Gabarito, 'Avenir Next', 'Segoe UI', sans-serif";
+// Vazirmatn has the Persian and Arabic letters, which none of these do
+const FIGTREE = "'Figtree Variable', Figtree, 'Vazirmatn Variable', 'Avenir Next', 'Segoe UI', sans-serif";
+const INTER = "'Inter Variable', Inter, 'Vazirmatn Variable', 'Avenir Next', 'Segoe UI', sans-serif";
+const GABARITO = "'Gabarito Variable', Gabarito, 'Vazirmatn Variable', 'Avenir Next', 'Segoe UI', sans-serif";
 
 const DARK: Theme = {
   theatre: false,

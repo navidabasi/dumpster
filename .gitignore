@@ -41,13 +41,7 @@ yarn-error.log*
 *.p12
 *.key
 
-# firebase and cloudflare working files
-.firebase/
-.firebaserc
-firebase-debug.log
-firestore-debug.log
-storage-debug.log
-ui-debug.log
+# cloudflare working files
 .wrangler/
 .dev.vars*
 

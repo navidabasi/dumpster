@@ -1,41 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { install, markAsked, mayAsk, onWayChange, type Way, wayHome } from "@/lib/home";
 import type { IconName } from "@/lib/icons";
+import { useWords } from "@/state/lang";
 import { closeSheet } from "@/state/nav";
 import { setState, type State, useApp } from "@/state/store";
 import { Icon } from "../icon";
 
-const PHONE = { row: "add to home screen", title: "add dumpster to your home screen" };
-const FULL = "it opens full screen, one tap away.";
-const WINDOW = "it opens in its own window, one click away.";
-const AGAIN = "you'll sign in once more there.";
-
-/** `row` is its name in the menu. With steps the browser has no button for it, so we say where it is. */
-const WAYS: Record<Way, { row: string; title: string; about: string; steps?: [IconName, string][] }> = {
-  phone: { ...PHONE, about: FULL },
-  computer: { row: "install the app", title: "install dumpster on your computer", about: WINDOW },
-  iphone: {
-    ...PHONE,
-    about: `${FULL} ${AGAIN}`,
-    steps: [
-      ["share", "tap share. if you don't see it, tap the three dots first."],
-      ["add", "scroll down and tap add to home screen."],
-    ],
-  },
-  android: {
-    ...PHONE,
-    about: FULL,
-    steps: [
-      ["dots", "open your browser's menu."],
-      ["add", "tap add to home screen."],
-    ],
-  },
-  mac: {
-    row: "add to dock",
-    title: "add dumpster to your dock",
-    about: `${WINDOW} ${AGAIN}`,
-    steps: [["add", "in the menu bar, choose file, then add to dock."]],
-  },
+/** In front of the steps. Without steps the browser has a question of its own to open. */
+const ICONS: Record<Way, IconName[]> = {
+  phone: [],
+  computer: [],
+  iphone: ["share", "add"],
+  android: ["dots", "add"],
+  mac: ["add"],
 };
 
 const useWay = (): Way | null => useSyncExternalStore(onWayChange, wayHome, () => null);
@@ -43,8 +20,9 @@ const useWay = (): Way | null => useSyncExternalStore(onWayChange, wayHome, () =
 export function HomeCard() {
   // stays the same while the card goes down, also once the browser has asked
   const [way] = useState(wayHome);
+  const t = useWords().home;
   if (!way) return null;
-  const { title, about, steps } = WAYS[way];
+  const { title, about, steps } = t[way];
   return (
     <>
       <div className="homeHead">
@@ -53,24 +31,24 @@ export function HomeCard() {
         <h2>{title}</h2>
       </div>
       <p className="riseSoft">{about}</p>
-      {steps ? (
+      {steps.length ? (
         <>
           <ol className="homeSteps">
-            {steps.map(([icon, words]) => (
-              <li key={icon}>
-                <Icon name={icon} size={22} />
-                <span>{words}</span>
+            {steps.map((step, k) => (
+              <li key={step}>
+                <Icon name={ICONS[way][k]} size={22} />
+                <span>{step}</span>
               </li>
             ))}
           </ol>
           <button type="button" className="riseGo" onClick={closeSheet}>
-            got it
+            {t.gotIt}
           </button>
         </>
       ) : (
         <div className="riseTwo">
           <button type="button" className="riseGo quiet" onClick={closeSheet}>
-            not now
+            {t.notNow}
           </button>
           <button
             type="button"
@@ -80,7 +58,7 @@ export function HomeCard() {
               closeSheet();
             }}
           >
-            {way === "phone" ? "add it" : "install it"}
+            {way === "phone" ? t.add : t.install}
           </button>
         </div>
       )}
@@ -91,11 +69,12 @@ export function HomeCard() {
 /** Always in the menu, for whoever said not now. */
 export function HomeRow() {
   const way = useWay();
+  const t = useWords().home;
   if (!way) return null;
   return (
     <button type="button" className="riseRow" onClick={() => setState({ sheet: "home" })}>
       <Icon name="add" size={22} />
-      <span>{WAYS[way].row}</span>
+      <span>{t[way].row}</span>
     </button>
   );
 }

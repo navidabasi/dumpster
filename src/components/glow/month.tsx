@@ -1,9 +1,10 @@
 import { type CSSProperties, useMemo } from "react";
 import type { Dump } from "@/data/types";
-import { DAYS, fromIso, isoDay, MONTHS } from "@/lib/dates";
-import { cut, plural } from "@/lib/text";
+import { isoDay } from "@/lib/dates";
+import { cut, dirOf } from "@/lib/text";
 import type { Theme, ThemeName } from "@/lib/themes";
 import { askDeleteDays } from "@/state/dumps";
+import { useWords } from "@/state/lang";
 import { go, showDump, showMonth } from "@/state/nav";
 import { setState, useApp } from "@/state/store";
 import { Heart, Key } from "../buttons";
@@ -12,8 +13,6 @@ import { toggleSelecting } from "../light/calendar";
 import { Pic } from "../photos";
 import { useSwap } from "./entry";
 import { Jelly } from "./write";
-
-const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 /** A whole month at once. The more you wrote on a day, the bigger, brighter or fuller it is. */
 export function GlowMonth({ theme }: { theme: Theme }) {
@@ -32,29 +31,27 @@ export function GlowMonth({ theme }: { theme: Theme }) {
     return days;
   }, [dumps]);
 
-  const blanks = (new Date(year, month, 1).getDay() + 6) % 7;
-  const total = new Date(year, month + 1, 0).getDate();
+  const words = useWords();
+  const { num, dates, month: t } = words;
+  const first = dates.calendar.first(year, month);
+  const blanks = (first.getDay() - dates.weekStart + 7) % 7;
+  const dayAt = (k: number): Date => new Date(first.getFullYear(), first.getMonth(), first.getDate() + k);
+  const total = [31, 30, 29, 28].find((k) => dates.calendar.split(dayAt(k - 1))[1] === month)!;
   const picked = Object.keys(chosen).filter((day) => chosen[day] && byDay.has(day));
   const said = byDay.get(pickDay)?.[0];
-  const day = fromIso(pickDay);
-  const monthName = (by: number): string => MONTHS[(month + by + 12) % 12];
+  const monthName = (by: number): string => dates.months[(month + by + 12) % 12];
 
   return (
     <main className="mo" data-anchor="1">
       <section className="mleft">
         <div className="mhead">
-          <h1 className="script mname">{MONTHS[month]}</h1>
+          <h1 className="script mname">{dates.months[month]}</h1>
           <div className="mkeys">
             <span className="keys">
+              <Key label={t.backTo(monthName(-1))} icon="left" size={24} onClick={() => showMonth(year, month - 1)} />
+              <Key label={t.onTo(monthName(1))} icon="right" size={24} onClick={() => showMonth(year, month + 1)} />
               <Key
-                label={`Back to ${monthName(-1)}`}
-                icon="left"
-                size={24}
-                onClick={() => showMonth(year, month - 1)}
-              />
-              <Key label={`On to ${monthName(1)}`} icon="right" size={24} onClick={() => showMonth(year, month + 1)} />
-              <Key
-                label={selecting ? "Stop selecting" : "Select days"}
+                label={selecting ? t.stop : t.selectDays}
                 icon={selecting ? "x" : "select"}
                 size={24}
                 aria-pressed={selecting}
@@ -66,11 +63,11 @@ export function GlowMonth({ theme }: { theme: Theme }) {
                 type="button"
                 className="binGo"
                 onClick={() => askDeleteDays(picked)}
-                aria-label={`Delete ${plural(picked.length, "day")}`}
-                title={`Delete ${plural(picked.length, "day")}`}
+                aria-label={t.deleteDays(picked.length)}
+                title={t.deleteDays(picked.length)}
               >
                 <Icon name="trash" size={20} />
-                {picked.length}
+                {num(picked.length)}
               </button>
             ) : null}
           </div>
@@ -84,22 +81,22 @@ export function GlowMonth({ theme }: { theme: Theme }) {
         >
           <Jelly />
           <div className={swap}>
-            <p className="saidDay">
-              {DAYS[day.getDay()]} {day.getDate()}
+            <p className="saidDay">{dates.weekday(pickDay)}</p>
+            <p className="words saidBody" dir={dirOf(said?.body ?? "")}>
+              {said ? cut(said.body, 130) : t.nothing}
             </p>
-            <p className="words saidBody">{said ? cut(said.body, 130) : "nothing dumped this month."}</p>
             {said ? (
               <span className="keys saidKeys">
                 <Heart dump={said} size={22} />
-                <Key label="Open this dump" icon="go" size={22} onClick={() => showDump(said.id)} />
+                <Key label={words.dump.open} icon="go" size={22} onClick={() => showDump(said.id)} />
               </span>
             ) : null}
           </div>
         </div>
       </section>
-      <section className="mgrid" aria-label={`${MONTHS[month]} ${year}`}>
+      <section className="mgrid" aria-label={`${dates.months[month]} ${num(year)}`}>
         <div className="week" aria-hidden="true">
-          {WEEK.map((weekday) => (
+          {dates.week.map((weekday) => (
             <span key={weekday}>{weekday}</span>
           ))}
         </div>
@@ -108,13 +105,13 @@ export function GlowMonth({ theme }: { theme: Theme }) {
             <span key={`blank-${k}`} />
           ))}
           {Array.from({ length: total }, (_, k) => {
-            const key = isoDay(new Date(year, month, k + 1));
+            const key = isoDay(dayAt(k));
             const on = selecting ? chosen[key] === true : pickDay === key;
             return (
               <Day
                 key={key}
                 id={key}
-                label={`${MONTHS[month]} ${k + 1}`}
+                label={`${dates.months[month]} ${num(k + 1)}`}
                 number={k + 1}
                 dumps={byDay.get(key)}
                 on={on}
@@ -178,6 +175,7 @@ function Day(props: {
   onClick: () => void;
 }) {
   const { id, label, number, dumps, on, look, onClick } = props;
+  const t = useWords();
   const photo = dumps?.find((dump) => dump.photos.length)?.photos[0];
   return (
     <button
@@ -185,7 +183,7 @@ function Day(props: {
       className="day0"
       data-lift="1"
       onClick={onClick}
-      aria-label={`${label}, ${dumps ? plural(dumps.length, "dump") : "nothing dumped"}`}
+      aria-label={`${label}, ${dumps ? t.dumps(dumps.length) : t.month.nothingThatDay}`}
       aria-pressed={on}
       style={look.box}
     >
@@ -195,7 +193,7 @@ function Day(props: {
       {look.fill ? <span className="dayFill" style={look.fill} /> : null}
       {photo ? <Pic className="dayPic" path={photo.path} alt="" /> : null}
       <span className="dayNum" style={{ borderColor: on ? "currentColor" : "transparent" }}>
-        {number}
+        {t.num(number)}
       </span>
       {look.ring ? <span className="markd" aria-hidden="true" style={{ boxShadow: look.ring }} /> : null}
       {dumps?.some((dump) => dump.fav) ? (

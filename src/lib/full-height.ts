@@ -10,6 +10,10 @@ export function keepFullHeight(root: HTMLElement): () => void {
   const missing = () => innerWidth === screen.width && screen.height - innerHeight > 4;
   const writing = () => document.activeElement?.matches("input, textarea") ?? false;
   let gaveUpAt = 0;
+  // phones that don't know dvh count the browser's own bars as part of 100vh
+  const old = !CSS.supports("height", "100dvh");
+  const fit = () => root.style.setProperty("--H", `${innerHeight}px`);
+  if (old) fit();
 
   const check = () => {
     if (writing()) return;
@@ -26,6 +30,7 @@ export function keepFullHeight(root: HTMLElement): () => void {
 
   let timers: number[] = [];
   const soon = () => {
+    if (old) fit();
     timers.forEach(clearTimeout);
     // the keyboard takes a moment to leave
     timers = [150, 700].map((ms) => window.setTimeout(check, ms));

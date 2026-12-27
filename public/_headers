@@ -1,10 +1,9 @@
 # Read by Cloudflare. `npm run build` tightens the Content-Security-Policy in out/_headers:
-# scripts/headers.mjs swaps 'unsafe-inline' for the exact scripts of that build, and
-# *.firebaseapp.com for your own auth domain.
+# scripts/headers.mjs swaps 'unsafe-inline' for the exact scripts of that build.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com/images/cleardot.gif; font-src 'self'; media-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com; frame-src https://*.firebaseapp.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; media-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -15,10 +14,18 @@
   ! Cache-Control
   Cache-Control: no-cache
 
+/sw.js
+  ! Cache-Control
+  Cache-Control: no-cache
+
 /_next/static/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
 /sounds/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+/peeps/*
   ! Cache-Control
   Cache-Control: public, max-age=604800

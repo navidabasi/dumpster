@@ -2,15 +2,30 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "dumpster",
   "compatibility_date": "2026-12-01",
-  // The site is plain files that `npm run build` writes to ./out. The only server code is worker/,
-  // which keeps photos and faces in the R2 bucket
+  // The site is plain files that `npm run build` writes to ./out. worker/ is the server: it signs people in,
+  // passes dumps on to the database, keeps photos and faces in the R2 bucket,
   // and answers for addresses that are not a file.
   "main": "worker/index.ts",
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "dumpster-files" }],
+  // On your computer these come from .dev.vars; see .env.example. scripts/push-keys.mjs makes the last two.
+  // GOOGLE_CLIENT_ID isn't required: to try it on your computer, add it here for the moment
+  "secrets": { "required": ["SUPABASE_URL", "SUPABASE_KEY", "PUSH_KEY", "PUSH_SECRET"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "COUNTER", "class_name": "Counter" },
+      { "name": "BELLS", "class_name": "Bells" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter", "Bells"] }],
+  "ratelimits": [
+    { "name": "ADDRESS", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "EMAIL", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+    { "name": "ACCOUNT", "namespace_id": "1003", "simple": { "limit": 240, "period": 60 } }
+  ],
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
-    "run_worker_first": ["/files/*"],
+    "run_worker_first": ["/files/*", "/api/*"],
     "html_handling": "auto-trailing-slash"
   }
 }

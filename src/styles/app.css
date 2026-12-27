@@ -11,6 +11,41 @@ html {
 html[data-booting] body {
   visibility: hidden;
 }
+/* Said while the app itself isn't there yet; see src/lib/late.ts. */
+#late {
+  position: fixed;
+  z-index: 99;
+  inset-inline: 16px;
+  bottom: calc(var(--sab) + 104px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: #fefef2;
+  color: #1d1218;
+  font:
+    500 15px/1.4 "Inter Variable",
+    "Vazirmatn Variable",
+    "Segoe UI",
+    sans-serif;
+  box-shadow: 0 10px 34px rgba(10, 4, 10, 0.34);
+}
+#late button {
+  height: 44px;
+  margin-block: -4px;
+  margin-inline-end: -10px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #1d1218;
+  color: #fefef2;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
 /* The strip an iPhone may leave under the page; see src/lib/full-height.ts. */
 html[data-short] {
   background: var(--floor) !important;
@@ -30,16 +65,22 @@ html[data-booting] * {
   transition: none !important;
 }
 .dz {
-  --H: 100dvh;
+  --H: 100vh; /* src/lib/full-height.ts keeps it right where dvh is unknown */
   position: relative;
   width: 100%;
   height: var(--H);
   min-height: 640px;
   /* clip, not hidden: things wait just outside the edges, and focusing one must not scroll the app */
+  overflow: hidden;
   overflow: clip;
   isolation: isolate;
   color: var(--out);
   transition: background 0.6s;
+}
+@supports (height: 100dvh) {
+  .dz {
+    --H: 100dvh;
+  }
 }
 /* ---- a dump follows the finger: --d is how far it is from its place, 1 a whole dump below, -1 above.
    src/lib/stage.js keeps it, on every section */
@@ -132,7 +173,7 @@ html[data-booting] * {
 .dz .vclose {
   position: absolute;
   z-index: 31;
-  right: 28px;
+  inset-inline-end: 28px;
   top: 18px;
 }
 
@@ -184,16 +225,16 @@ html[data-booting] * {
   font-weight: 700;
 }
 .dz .glowShell .tabs {
-  left: 92px;
+  inset-inline-start: 92px;
   top: calc(21px + var(--sat));
 }
-@container (min-width: 761px) {
-  .dz .glowShell:has(.signUpB) .tabs {
-    left: 122px;
+@media (min-width: 761px) {
+  .dz .glowShell.guest .tabs {
+    inset-inline-start: 122px;
   }
 }
 .dz .o .tabs {
-  right: 112px;
+  inset-inline-end: 112px;
   top: calc(5px + var(--sat));
   grid-template-columns: repeat(3, 76px);
   font-size: 14px;
@@ -210,22 +251,22 @@ html[data-booting] * {
 }
 .dz .ind {
   position: absolute;
-  left: calc(var(--tab) * 33.3333%);
+  inset-inline-start: calc(var(--tab) * 33.3333%);
   width: 33.3333%;
   top: 2px;
   height: 40px;
   background: var(--indBg);
   border-radius: var(--indR);
-  transition: left 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+  transition: inset 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
 }
-@container (max-width: 760px) {
+@media (max-width: 760px) {
   /* what the tabs cover doesn't count as seen, so a dump that is too tall for the rest scrolls freely */
   .dz [data-scroll] {
     scroll-padding-bottom: calc(var(--sab) + 84px);
   }
   .dz .shell .tabs {
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     top: auto;
     bottom: 0;
     grid-template-columns: repeat(3, 1fr);
@@ -239,7 +280,7 @@ html[data-booting] * {
     color: inherit;
   }
   .dz .shell .ind {
-    left: calc(14px + var(--tab) * (100% - 28px) / 3);
+    inset-inline-start: calc(14px + var(--tab) * (100% - 28px) / 3);
     width: calc((100% - 28px) / 3);
     top: 8px;
     background: var(--indN);
@@ -264,7 +305,7 @@ html[data-booting] * {
     top: -14px;
     width: max(150%, 860px);
     height: 320px;
-    translate: -50% 0;
+    transform: translateX(-50%);
     border-radius: 50%;
     background: var(--hill);
   }
@@ -313,7 +354,8 @@ html[data-booting] * {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 6px 8px 18px;
+  padding-block: 8px;
+  padding-inline: 18px 6px;
   border-radius: 18px;
   background: var(--panel);
   color: var(--pInk);
@@ -329,39 +371,8 @@ html[data-booting] * {
   font-weight: 700;
 }
 .dz .update .key {
-  margin: 0 0 0 -8px;
-}
-
-/* ---- built without keys */
-.dz .unplugged {
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: #0f0a10;
-  color: #fefef2;
-  text-align: center;
-}
-.dz .unplugged > div {
-  max-width: 420px;
-}
-.dz .unplugged .script {
   margin: 0;
-  font-size: 72px;
-  line-height: 1.3;
-}
-.dz .unplugged h1 {
-  margin: 26px 0 0;
-  font-size: 24px;
-  letter-spacing: -0.02em;
-}
-.dz .unplugged p:last-child {
-  margin: 12px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
-  opacity: 0.8;
+  margin-inline-start: -8px;
 }
 
 /* ---- the profile dialog of the default theme: its labels, face and button were cream on cream */
@@ -379,7 +390,7 @@ html[data-booting] * {
 .dz .vdock {
   bottom: var(--sab);
 }
-@container (max-width: 760px) {
+@media (max-width: 760px) {
   .dz .o .calScroll {
     padding-bottom: 84px;
   }
@@ -390,10 +401,9 @@ html[data-booting] * {
 }
 
 /* ---- touch */
-@container (max-width: 480px) {
-  /* scroll with one finger, zoom with two */
+@media (max-width: 480px) {
   .o .snapScroller {
-    touch-action: pan-y pinch-zoom;
+    touch-action: pan-y;
   }
 }
 @supports (-webkit-touch-callout: none) {
@@ -405,6 +415,7 @@ html[data-booting] * {
 
 /* ---- the page for wrong addresses */
 .lost {
+  min-height: 100vh;
   min-height: 100dvh;
   box-sizing: border-box;
   padding: 24px;
@@ -413,12 +424,11 @@ html[data-booting] * {
   justify-items: center;
   gap: 22px;
   color: #fefef2;
-  font-family: "Inter Variable", Inter, "Avenir Next", "Segoe UI", sans-serif;
+  font-family: "Inter Variable", Inter, "Vazirmatn Variable", "Avenir Next", "Segoe UI", sans-serif;
   text-align: center;
 }
 .lostLogo {
-  margin: 0;
-  font-family: var(--script), "Segoe Script", cursive;
+  font-family: var(--script), var(--script-fa), "Segoe Script", cursive;
   font-size: 72px;
   line-height: 1.3;
 }
@@ -437,4 +447,12 @@ html[data-booting] * {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* the first visit, until the buttons work: the phone's own letters, so the scripts have the line for themselves */
+html[data-first] {
+  --script-fa: "Segoe Script";
+}
+html[data-first] :is(.dz, .gate, #late) {
+  font-family: "Avenir Next", "Segoe UI", Tahoma, sans-serif !important;
 }

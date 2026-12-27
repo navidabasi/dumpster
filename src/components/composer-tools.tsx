@@ -1,9 +1,11 @@
 import type { ChangeEvent, KeyboardEvent } from "react";
+import { dirOf } from "@/lib/text";
 import { addPhotos } from "@/state/draft";
 import { dumpIt, likeDraft } from "@/state/dumps";
+import { useWords } from "@/state/lang";
 import { rig } from "@/state/rig";
 import { folderName, setState, useApp } from "@/state/store";
-import { ClipKey, heartLabel, Key } from "./buttons";
+import { ClipKey, Key } from "./buttons";
 
 export const COMPOSER_ID = "dumpster-composer";
 
@@ -17,6 +19,8 @@ export const onSendKey = (send: () => void) => (event: KeyboardEvent) => {
 
 /** What the writing box of every theme does. */
 export function useComposer() {
+  const t = useWords().write;
+  const hint = useApp((s) => s.hint);
   const text = useApp((s) => s.text);
   const busy = useApp((s) => s.phase === "melting");
   return {
@@ -24,7 +28,8 @@ export function useComposer() {
     busy,
     box: {
       id: COMPOSER_ID,
-      placeholder: "brain feels messy today...",
+      placeholder: hint === null ? "" : t.hints[hint % t.hints.length],
+      dir: dirOf(text),
       value: text,
       readOnly: busy,
       onKeyDown: onSendKey(() => void dumpIt()),
@@ -42,11 +47,12 @@ export function ComposerKeys({ heart, size, className }: { heart: number; size: 
   const count = useApp((s) => s.draft.length);
   const folder = useApp((s) => folderName(s.folders, s.draftFolder));
   const busy = useApp((s) => s.phase === "melting");
+  const t = useWords();
 
   return (
     <span className={className ? `keys ${className}` : "keys"}>
       <Key
-        label={heartLabel(fav)}
+        label={fav ? t.dump.unlike : t.dump.like}
         icon="heart"
         size={heart}
         className="heartKey"
@@ -54,9 +60,9 @@ export function ComposerKeys({ heart, size, className }: { heart: number; size: 
         disabled={busy}
         onClick={(event) => likeDraft(event.currentTarget)}
       />
-      <ClipKey label="Add photos" size={size} count={count} busy={busy} pick={addPhotos} />
+      <ClipKey label={t.write.addPhotos} size={size} count={count} busy={busy} pick={addPhotos} />
       <Key
-        label={folder ? `Goes in ${folder}. Change the folder` : "Put it in a folder"}
+        label={folder ? t.write.goesIn(folder) : t.dump.putInFolder}
         icon="folder"
         size={size}
         disabled={busy}

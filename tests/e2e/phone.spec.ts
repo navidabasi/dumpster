@@ -54,6 +54,7 @@ for (const theme of ["in the light", "spotlight", "wax", "landfill"]) {
       for (let y = 600; y >= 200; y -= 40) {
         await send("touchMove", y);
         expect(await at()).toBe(home);
+        await page.waitForTimeout(8); // as fast as a thumb can be, not faster
       }
       await send("touchEnd");
       await page.waitForTimeout(900);
@@ -191,6 +192,9 @@ test("a list in a card scrolls, and pulls the card down once it is at its top", 
   await drag(page, [[190, 700], [190, 680], [190, 600], [190, 500], [190, 420]], 20); // prettier-ignore
   await expect.poll(down).toBeGreaterThan(100);
   expect(await top()).toBe(home);
+  // a list that still coasts takes the finger for itself
+  let before = -1;
+  await expect.poll(async () => before === (before = await down()), { intervals: [200] }).toBe(true);
   await list.evaluate((node) => node.scrollTo({ top: 0, behavior: "instant" }));
   await drag(page, [[190, 420], [190, 440], [190, 520], [190, 640], [190, 760]], 20); // prettier-ignore
   await expect(app.sheet).toHaveCount(0);
@@ -422,4 +426,36 @@ test("from an iPhone's home screen the page takes back the strip under it", asyn
   expect(await scrolled()).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(short).toHaveCount(0);
+});
+
+test("two fingers enlarge a photo, and never the page", async ({ app, page }) => {
+  await app.withDumps("no photos");
+  await page.getByLabel("Add photos").setInputFiles(picture("one.png"));
+  await app.dump("one photo");
+  await expect(app.lit).toContainText("one photo", { timeout: 15_000 });
+  const cdp = await page.context().newCDPSession(page);
+  const spread = async () => {
+    const { width, height } = page.viewportSize()!;
+    const at = (gap: number) => [-gap, gap].map((d, id) => ({ x: width / 2 + d, y: height * 0.42, id }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(30) });
+    for (let gap = 40; gap <= 120; gap += 10)
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(gap) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+  };
+  const pageZoom = () => page.evaluate(() => window.visualViewport!.scale);
+
+  await spread();
+  expect(await pageZoom()).toBe(1);
+  await expect(page.getByRole("dialog", { name: "Photos in this dump" })).toHaveCount(0);
+
+  await app.lit.getByRole("button", { name: "Open photo 1 of 1" }).click();
+  const photo = page.locator(".vp.main img").first();
+  await expect(photo).toBeVisible();
+  await page.waitForTimeout(900);
+  const width = async () => (await photo.boundingBox())!.width;
+  const before = await width();
+  await spread();
+  expect(await width()).toBeGreaterThan(before * 1.5);
+  expect(await pageZoom()).toBe(1);
 });

@@ -1,10 +1,12 @@
 import type { ChangeEvent, MouseEvent } from "react";
 import { type Dump, MAX_PHOTOS } from "@/data/types";
 import { isIsoDay } from "@/lib/dates";
-import { askDelete, askDeletePhoto, attach, saveEdit, startEdit } from "@/state/dumps";
+import { dirOf } from "@/lib/text";
+import { askDelete, askDeletePhoto, attach, keepCopy, saveEdit, startEdit } from "@/state/dumps";
+import { useWords } from "@/state/lang";
 import { rig } from "@/state/rig";
 import { folderName, setState, useApp } from "@/state/store";
-import { ClipKey, fileLabel, Heart, Key } from "./buttons";
+import { ClipKey, Heart, Key } from "./buttons";
 import { onSendKey } from "./composer-tools";
 import { Icon } from "./icon";
 import { Pic } from "./photos";
@@ -26,9 +28,11 @@ function focusEnd(box: HTMLTextAreaElement | null) {
 
 export function useEditBox() {
   const value = useApp((s) => s.editText);
+  const t = useWords().dump;
   return {
     ref: focusEnd,
-    "aria-label": "Edit this dump",
+    "aria-label": t.edit,
+    dir: dirOf(value),
     // as tall as the words were, and it grows with them
     rows: 1,
     value,
@@ -47,12 +51,13 @@ export const useDay = (dump: Dump): string =>
 /** Opens the phone's or the browser's own calendar. The day itself is already on the dump. */
 function DateKey({ size }: { size: number }) {
   const value = useApp((s) => s.editDate);
+  const t = useWords().dump;
   return (
-    <span className="key dateKey" title="Change the date">
+    <span className="key dateKey" title={t.changeDate}>
       <Icon name="cal" size={size} />
       <input
         type="date"
-        aria-label="Date of this dump"
+        aria-label={t.date}
         value={value}
         max="9999-12-31"
         onChange={(event) => setState({ editDate: event.target.value })}
@@ -68,18 +73,19 @@ const clip = (dump: Dump) => (files: File[]) => void attach(dump, files);
 /** The photos of the dump being edited, each with its way out, and room for more. */
 export function EditPhotos({ dump }: { dump: Dump }) {
   const busy = useApp((s) => s.adding === dump.id);
+  const t = useWords();
   const { photos } = dump;
   if (!photos.length) return null;
   return (
     <div className="strip">
       {photos.map((photo, k) => (
         <span key={photo.path}>
-          <Pic path={photo.path} alt={`Photo ${k + 1} of ${photos.length}`} />
+          <Pic path={photo.path} alt={t.photo.of(k + 1, photos.length)} />
           <button
             type="button"
             className="takeOff"
-            aria-label={`Delete photo ${k + 1}`}
-            title="Delete this photo"
+            aria-label={t.photo.deleteOne(k + 1)}
+            title={t.photo.delete}
             onClick={() => askDeletePhoto(dump, photo)}
           >
             <Icon name="x" size={14} />
@@ -87,8 +93,8 @@ export function EditPhotos({ dump }: { dump: Dump }) {
         </span>
       ))}
       {photos.length < MAX_PHOTOS ? (
-        <ClipKey label="Put photos in this dump" className="stripAdd clipKey" size={20} busy={busy} pick={clip(dump)}>
-          {photos.length} of {MAX_PHOTOS}
+        <ClipKey label={t.dump.putPhotos} className="stripAdd clipKey" size={20} busy={busy} pick={clip(dump)}>
+          {t.photo.count(photos.length, MAX_PHOTOS)}
         </ClipKey>
       ) : null}
     </div>
@@ -97,46 +103,69 @@ export function EditPhotos({ dump }: { dump: Dump }) {
 
 /** Folder, date and photos on one side, stop and save on the other. */
 export function EditRow({ dump, size, save }: { dump: Dump; size: number; save: string }) {
+  const t = useWords();
   const folder = useApp((s) => folderName(s.folders, dump.folderId));
   const busy = useApp((s) => s.adding === dump.id);
   return (
     <>
       <span className="keys">
         <Key
-          label={fileLabel(folder)}
+          label={folder ? t.dump.inFolder(folder) : t.dump.putInFolder}
           icon="folder"
           size={size}
           className="folderKey"
           onClick={() => setState({ sheet: "folder", filing: dump.id })}
         />
         <DateKey size={size} />
-        {dump.photos.length ? null : (
-          <ClipKey label="Put photos in this dump" size={size} busy={busy} pick={clip(dump)} />
-        )}
+        {dump.photos.length ? null : <ClipKey label={t.dump.putPhotos} size={size} busy={busy} pick={clip(dump)} />}
       </span>
       <span className="keys">
-        <Key label="Stop editing" icon="x" size={size} onClick={stopEdit} />
+        <Key label={t.dump.stopEditing} icon="x" size={size} onClick={stopEdit} />
         <button type="button" className={save} onClick={saveEdit}>
-          dump it.
+          {t.write.dump}
         </button>
       </span>
     </>
   );
 }
 
-/** Heart, pencil, photos and folder together; the bin alone on the far side. */
-export function ReadRow({ dump, heart, size }: { dump: Dump; heart: number; size: number }) {
+type RowProps = { dump: Dump; heart: number; size: number };
+
+/** Somebody else's dump can only be looked at, and copied while the folder is shared. */
+export function ReadRow(props: RowProps) {
+  const t = useWords().dump;
+  const { dump, size } = props;
+  if (!dump.by) return <OwnRow {...props} />;
+  // whoever came with a link has no dumps to put it in
+  if (!dump.folderId) return null;
+  return (
+    <button type="button" className="key copyKey" onClick={() => void keepCopy(dump)}>
+      <Icon name="down" size={size} />
+      <span>{t.keepCopy}</span>
+    </button>
+  );
+}
+
+/** Heart, pencil, photos, link and folder together; the bin alone on the far side. */
+function OwnRow({ dump, heart, size }: RowProps) {
+  const t = useWords().dump;
   const folder = useApp((s) => folderName(s.folders, dump.folderId));
   const busy = useApp((s) => s.adding === dump.id);
   return (
     <>
       <span className="keys">
         <Heart dump={dump} size={heart} />
-        <Key label="Edit this dump" icon="pen" size={size} className="editKey" onClick={() => startEdit(dump)} />
-        <ClipKey label="Put photos in this dump" size={size} busy={busy} pick={clip(dump)} />
+        <Key label={t.edit} icon="pen" size={size} className="editKey" onClick={() => startEdit(dump)} />
+        <ClipKey label={t.putPhotos} size={size} busy={busy} pick={clip(dump)} />
+        <Key
+          label={dump.link ? t.shared : t.share}
+          icon={dump.link ? "link" : "share"}
+          size={size}
+          onClick={() => setState({ sheet: "link", about: dump.id })}
+        />
         {folder ? (
           <Key
-            label={fileLabel(folder)}
+            label={t.inFolder(folder)}
             icon="folder"
             size={size}
             className="named"
@@ -146,7 +175,7 @@ export function ReadRow({ dump, heart, size }: { dump: Dump; heart: number; size
           </Key>
         ) : null}
       </span>
-      <Key label="Delete this dump" icon="trash" size={size} className="bin" onClick={() => askDelete(dump)} />
+      <Key label={t.delete} icon="trash" size={size} className="bin" onClick={() => askDelete(dump)} />
     </>
   );
 }

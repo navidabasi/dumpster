@@ -1,49 +1,54 @@
 # dumpster.
 
 A journal for dumping thoughts and photos, one light on the page at a time. Eight themes, folders,
-favorites, a calendar and search. Visitors can write before they have an account; the first dump
-saves itself once they sign up.
+favorites, a calendar and search. It opens and takes dumps without a connection; they wait on the phone
+and send themselves later. Visitors can write before they have an account; the first dump saves itself
+once they sign up. A dump can be shown to anyone with a link, a folder can be shared with people, a code
+or the phone's own Face ID or fingerprint keeps the app shut, and it can remind you to write.
 
-Built with Next.js 16 and React 19 as a **static site**: everything runs in the browser. Accounts
-and dumps live in Firebase, on its free plan. Cloudflare serves the site and keeps the photos, in R2.
+Built with Next.js 16 and React 19 as a **static site**. A small server on Cloudflare (`worker/`) signs
+people in, passes dumps on to a Supabase database, keeps photos in R2 and sends the reminders. The page
+itself talks to nobody but that server.
 
 ## Run it on your computer
 
-You need Node 24 (22.19 or newer also works, with a few warnings from Firebase's packages).
+You need Node 22.19 or newer.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Without Firebase keys it starts in **local mode**: dumps stay in your
-browser and signing in is only pretend. Good for working on the app, not for real use.
+Open http://localhost:3000. This is **local mode**: dumps stay in your browser and signing in is only
+pretend. Good for working on the app, not for real use.
 
-To work against your real Firebase project, copy `.env.example` to `.env.local`, fill it in, and use
-`npm run preview` instead: photos go through `worker/`, which `npm run dev` does not run. The preview
-keeps photos in a pretend bucket on your computer, so the real site won't have the ones you add there.
+To work against your real Supabase project, copy the last three lines of `.env.example` to a file named
+`.dev.vars`, fill them in, and use `npm run preview` instead. Dumps then go to the real database; photos
+go to a pretend bucket on your computer.
 
-## Set up Firebase
+## Set up Supabase
 
-1. Make a project at https://console.firebase.google.com and add a **web app** to it. The config it
-   shows you is what goes into `.env.local`.
-2. **Authentication > Sign-in method**: switch on **Google** and **Email/Password**.
-3. **Authentication > Settings > Authorized domains**: add every address the site will have. A
-   domain that is missing here makes Google sign-in fail.
-4. **Firestore Database**: create it (production mode, a location near you; it can't be changed later).
-5. Put the rules in place. Without this step nothing can be saved:
+1. Make a project at https://supabase.com/dashboard. When it asks, leave the **Data API** on, and let it
+   **not** expose new tables by itself.
+2. **SQL Editor**: run the two files in `supabase/migrations/` once, in order. They make the tables and the
+   row level security that keeps everyone out of everyone else's dumps.
+3. **Project Settings > API Keys**: the address and the **publishable** key are `SUPABASE_URL` and
+   `SUPABASE_KEY`. The secret key is not needed anywhere. **Never** put it in this folder.
+4. **Authentication > Sign In / Providers > Email**: minimum password length 10.
+5. **Emails.** Supabase's own only reach the people in your Supabase team, two an hour. For everyone else
+   you need a domain and a mail service, under **Authentication > Emails > SMTP Settings**. In the
+   templates, the links have to be (with your site's address in front):
 
-   ```bash
-   npx firebase-tools login
-   npx firebase-tools use --add
-   npx firebase-tools deploy --only firestore
-   ```
+   | Template       | Link                            |
+   | -------------- | ------------------------------- |
+   | Confirm signup | `/?link={{ .TokenHash }}`       |
+   | Reset password | `/?new=1&link={{ .TokenHash }}` |
 
-The keys in `.env.local` are public by design and end up in the page. What keeps dumps private are
-`firestore.rules` and `worker/files.ts`. **Never** put a service account key in this folder.
+6. **Google**, if you want that button to work: make an OAuth client (web) in the Google Cloud console
+   with `https://<your site>/api/google/back` as a redirect URI. Its client id is `GOOGLE_CLIENT_ID`, and
+   also goes in **Authentication > Sign In / Providers > Google**.
 
-If something in Firebase isn't right, the page says something short and the browser console shows
-the real reason, on a line starting with `dumpster:`.
+On the free plan Supabase keeps no backups, and pauses a project nobody has used for a week.
 
 ## Put it on Cloudflare
 
@@ -51,54 +56,35 @@ First make the place for the photos: **Storage & databases > R2 > Overview**, go
 (it asks for a card, the first 10 GB are free), then **Create bucket** and name it `dumpster-files`.
 `worker/files.ts` refuses new photos at 9 GB, so storage stays inside the free part.
 
-The keys are copied into the site **when it is built**. If you change one, build and deploy again.
-
-**From your computer:** with `.env.local` filled in,
-
 ```bash
 npx wrangler login
+npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SUPABASE_KEY
+npx wrangler secret put GOOGLE_CLIENT_ID
+node scripts/push-keys.mjs | npx wrangler secret bulk
 npm run deploy
 ```
 
-**From GitHub:** in Cloudflare, go to Workers & Pages, create an application and import the repository.
-
-| Setting         | Value                                                         |
-| --------------- | ------------------------------------------------------------- |
-| Build command   | `npm run build`                                               |
-| Deploy command  | `npx wrangler deploy`                                         |
-| Build variables | the four `NEXT_PUBLIC_FIREBASE_...` names from `.env.example` |
-
-They must be **build** variables. Ones set only for the running Worker arrive too late, and the site
-will say "this app isn't connected yet".
+The secrets are only needed once. The line with `push-keys` makes the keys for notifications. To build from GitHub instead: in Cloudflare, go to Workers & Pages,
+create an application, import the repository, and use `npm run build` and `npx wrangler deploy`.
 
 `vercel.json` turns off Vercel's automatic deploys, so a push never replaces the old site there.
 
-**Your own domain:** add it to the Worker under Settings > Domains & Routes, then add the same domain
-to Firebase's authorized domains (step 3 above). Do that for the `workers.dev` address too if you use it.
+`public/_headers` holds the caching and security headers. The Content-Security-Policy in it lets the page
+talk to its own address only.
 
-`public/_headers` holds the caching and security headers. The Content-Security-Policy in it lists
-every outside address the page may talk to, so a new service has to be added there first.
+**Updates.** Every build writes `out/sw.js`, which keeps the app on the phone. When a new version is online,
+it is fetched in the background, and once all of it is there the app asks to refresh.
 
-The only server code is `worker/`, which hands out photos. If you ever need Next.js itself on the
-server (server rendering, API routes, server actions), take `output: "export"` out of
-`next.config.ts` and use an adapter; Cloudflare recommends
-[vinext](https://github.com/cloudflare/vinext) for Next.js apps.
+## Sharing, and what a lock is
 
-## Bring over the old data
-
-`scripts/migrate-from-supabase.mjs` copies people, folders, dumps, photos and profile pictures from
-the old Supabase project. The top of the file explains how to run it. It only counts until you add
-`--write`, changes nothing in Supabase, and can be run again if it stops halfway.
-
-**It has only been tried on made-up data.** Look at the dry run first, then try it with
-`--only=your@email`. Things to know:
-
-- Old passwords can't be copied. People who had one use "forgot your password?" once. People who used
-  Google sign in with Google as before.
-- The old app put everything into a default folder. There is none now, so those dumps are in no folder.
-- The service keys it needs open everything. Keep them out of this folder and delete them afterwards.
-
-`supabase/` describes the old database. Keep it until the data has moved, then delete it.
+- **A link to a dump** shows that one dump in its writer's theme: no name, nothing else. It works until the
+  writer turns it off.
+- **An invite to a folder** lets one person in, once, within 24 hours. Everyone in the folder sees all of its
+  dumps; only the writer of a dump can change it. When the owner stops sharing the folder or deletes it, the
+  others are told and have 48 hours to keep copies.
+- **The lock** is for whoever picks up your phone. It hides the app, it does not encrypt what is kept on the
+  phone. Whoever forgets the code signs out, and in again with the password.
 
 ## Checks
 
@@ -106,18 +92,19 @@ the old Supabase project. The top of the file explains how to run it. It only co
 npm run lint
 npm run typecheck
 npm test              # real browser, against the built site in local mode (first: npx playwright install chromium)
-npm run test:files    # who may fetch, add and delete photos, against a stand-in for R2
-npm run test:migrate  # the copy script, against stand-ins for Supabase, Firebase and R2
-npm run test:rules    # the security rules, in Firebase's emulator (needs Java 25 and Node 24)
+npm run test:server   # tries to break into the server and the database, both running on this computer
+npm run test:dates    # the Persian calendar, for every month from 1950 to 2100
 ```
 
 ## Where things are
 
-| Folder           | What                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `src/components` | what you see: `light/` is the default theme and its variants, `glow/` the other four   |
-| `src/state`      | what happens: one small store, and the actions that change it                          |
-| `src/data`       | where it is kept: `backend.ts` is the contract, `firebase.ts` and `local.ts` fulfil it |
-| `src/lib`        | themes, dates, icons, and `stage.js`, the engine that moves the light, wax and soil    |
-| `src/styles`     | the design's CSS, in the order it applies; see `src/app/layout.tsx`                    |
-| `worker`         | the photo service on Cloudflare: checks who is asking, then opens the R2 bucket        |
+| Folder           | What                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/components` | what you see: `light/` is the default theme and its variants, `glow/` the other four                                                         |
+| `src/state`      | what happens: one small store, and the actions that change it                                                                                |
+| `src/data`       | where it is kept: `outbox.ts` keeps everything on the phone and sends what is waiting; `http.ts` talks to our server, `local.ts` pretends to |
+| `src/lib`        | themes, dates, icons, and `stage.js`, the engine that moves the light, wax and soil                                                          |
+| `src/words`      | everything the app says, one file per language; a new one also goes in `index.ts`                                                            |
+| `src/styles`     | the design's CSS, in the order it applies; see `src/app/layout.tsx`                                                                          |
+| `worker`         | the server on Cloudflare: signing in, dumps, photos, sharing and reminders. It checks who is asking; the database checks again               |
+| `supabase`       | the database: `migrations/` is the one in use, `old/` belongs to the first version of the app                                                |

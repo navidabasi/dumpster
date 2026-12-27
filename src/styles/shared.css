@@ -36,6 +36,16 @@
     background: color-mix(in srgb, currentColor 13%, transparent);
   }
 }
+/* the name of a folder gives way to the other keys */
+.dz .key.named {
+  flex: 0 1 auto;
+}
+.dz .key.named > span {
+  min-width: 0;
+}
+.dz .key.copyKey > span {
+  max-width: none;
+}
 .dz .heartKey[aria-pressed="true"] {
   background: none;
 }
@@ -78,7 +88,7 @@
 }
 .dz .cnt {
   position: absolute;
-  right: 3px;
+  inset-inline-end: 3px;
   top: 3px;
   min-width: 17px;
   height: 17px;
@@ -95,7 +105,7 @@
 }
 /* delete always sits alone on the far side */
 .dz .bin {
-  margin-left: auto;
+  margin-inline-start: auto;
   opacity: 0;
 }
 .dz .bin.show {
@@ -118,29 +128,30 @@
 
 /* ---- photos in a dump: dealt out in a row, gathered into a stack when the light moves on */
 .dz .deal {
-  --w: min(218px, 17cqi);
+  --w: min(218px, 17vw);
   --lap: -9px;
+  position: relative;
   display: flex;
   margin-top: 20px;
   padding: 4px 4px 12px;
 }
 .dz .deal[data-n="1"] {
-  --w: min(312px, 26cqi);
+  --w: min(312px, 26vw);
 }
 .dz .deal[data-n="2"] {
-  --w: min(270px, 21cqi);
+  --w: min(270px, 21vw);
   --lap: 4px;
 }
 .dz .deal[data-n="4"] {
-  --w: min(178px, 15cqi);
+  --w: min(178px, 15vw);
   --lap: -16px;
 }
 .dz .deal[data-n="5"] {
-  --w: min(156px, 13cqi);
+  --w: min(156px, 13vw);
   --lap: -22px;
 }
 .dz .deal.small {
-  --w: min(138px, 17.4cqi) !important;
+  --w: min(138px, 17.4vw) !important;
   --lap: -4px !important;
   margin-top: 14px;
 }
@@ -167,7 +178,7 @@
   border-width: 5px 5px 13px;
 }
 .dz .snap + .snap {
-  margin-left: var(--lap);
+  margin-inline-start: var(--lap);
 }
 .dz .snap img {
   display: block;
@@ -178,7 +189,7 @@
 .dz button.snap {
   cursor: zoom-in;
 }
-.dz button.snap:is(:hover, :focus-visible) {
+.dz button.snap:focus-visible {
   transform: translateY(-9px) scale(1.06);
   rotate: 0deg;
   z-index: 20;
@@ -186,9 +197,21 @@
   transition-delay: 0s;
   transition-duration: 0.35s;
 }
+/* someone slides over them, see slideOver in photos.tsx */
+.dz .deal:not(.small) {
+  touch-action: pan-y;
+}
+.dz .deal[data-over] .snap {
+  transform: translate(var(--push, 0), calc(var(--up, 0) * -16px)) scale(calc(1 + var(--up, 0) * 0.08));
+  rotate: calc(var(--r) * (1 - var(--up, 0)));
+  z-index: calc(9 - var(--k) + var(--up, 0) * 20);
+  box-shadow: 0 calc(14px + var(--up, 0) * 14px) calc(26px + var(--up, 0) * 16px) rgba(14, 5, 12, 0.4);
+  transition: 0.22s cubic-bezier(0.25, 0.9, 0.3, 1);
+  transition-property: transform, rotate, box-shadow;
+}
 .dz[data-sec] .o .snapSection:not([data-on="1"]) .snap {
-  transform: translate(calc(var(--k) * (var(--w) + var(--lap)) * -1 + var(--k) * 14px), calc(var(--k) * 7px))
-    rotate(calc(var(--k) * 6deg));
+  transform: translate(calc(var(--way) * var(--k) * (14px - var(--w) - var(--lap))), calc(var(--k) * 7px))
+    rotate(calc(var(--way) * var(--k) * 6deg));
 }
 .dz :is(.deal.in, .sa .deal) .snap {
   animation: dealA 0.8s cubic-bezier(0.2, 1.2, 0.3, 1) calc(var(--k) * 65ms) backwards;
@@ -198,19 +221,19 @@
 }
 @keyframes dealA {
   from {
-    transform: translate(calc(var(--k) * (var(--w) + var(--lap)) * -1 + var(--k) * 14px), calc(var(--k) * 7px))
-      rotate(calc(var(--k) * 6deg + 5deg)) scale(0.86);
+    transform: translate(calc(var(--way) * var(--k) * (14px - var(--w) - var(--lap))), calc(var(--k) * 7px))
+      rotate(calc(var(--way) * (var(--k) * 6deg + 5deg))) scale(0.86);
   }
 }
 @keyframes dealB {
   from {
-    transform: translate(calc(var(--k) * (var(--w) + var(--lap)) * -1 + var(--k) * 14px), calc(var(--k) * 7px))
-      rotate(calc(var(--k) * 6deg + 5deg)) scale(0.86);
+    transform: translate(calc(var(--way) * var(--k) * (14px - var(--w) - var(--lap))), calc(var(--k) * 7px))
+      rotate(calc(var(--way) * (var(--k) * 6deg + 5deg))) scale(0.86);
   }
 }
 .dz .takeOff {
   position: absolute;
-  right: -9px;
+  inset-inline-end: -9px;
   top: -11px;
   width: 30px;
   height: 30px;
@@ -245,12 +268,12 @@
   font-size: 15px;
 }
 .dz .postHead b {
+  margin-inline-end: auto;
   font-weight: 700;
 }
 .dz .postHead time {
-  margin-left: auto;
-  font-family: var(--script), "Segoe Script", cursive;
-  font-size: 27px;
+  font-family: var(--script), var(--script-fa), "Segoe Script", cursive;
+  font-size: 21px;
   letter-spacing: -0.02em;
   line-height: 1;
 }
@@ -298,14 +321,14 @@
   object-fit: cover;
 }
 .dz .slide .takeOff {
-  right: 12px;
+  inset-inline-end: 12px;
   top: 12px;
 }
 .dz .dots {
   position: absolute;
   left: 50%;
   bottom: 13px;
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   gap: 7px;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
@@ -319,12 +342,11 @@
 }
 .dz .dots b {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   background: #fffdf6;
-  translate: calc(var(--at, 0) * 14px) 0;
-  scale: 1.25;
-  transition: translate 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  transform: translateX(calc(var(--way) * var(--at, 0) * 14px)) scale(1.25);
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 .dz .turn {
   position: absolute;
@@ -344,10 +366,10 @@
     scale 0.2s;
 }
 .dz .turn.prev {
-  left: 12px;
+  inset-inline-start: 12px;
 }
 .dz .turn.next {
-  right: 12px;
+  inset-inline-end: 12px;
 }
 .dz .reelBox:hover .turn,
 .dz .turn:focus-visible {
@@ -367,7 +389,7 @@
 .dz .sift {
   position: absolute;
   z-index: 6;
-  left: 18px;
+  inset-inline-start: 18px;
   top: 88px;
   width: 212px;
   box-sizing: border-box;
@@ -386,7 +408,7 @@
   grid-template-columns: 18px minmax(0, 1fr) 2.4ch;
   align-items: center;
   gap: 10px;
-  text-align: left;
+  text-align: start;
   font-size: 15px;
   font-weight: 600;
   color: color-mix(in srgb, var(--out) 82%, transparent);
@@ -402,7 +424,7 @@
 .dz .sf b {
   font-weight: 500;
   opacity: 0.7;
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .dz .sf:hover {
@@ -436,7 +458,7 @@
 }
 .land .sift {
   flex-direction: row;
-  left: 34px;
+  inset-inline-start: 34px;
   top: 72px;
   width: auto;
 }
@@ -447,13 +469,14 @@
 .land .sf.sfBin {
   flex: 0 0 44px;
   width: 44px;
-  margin: 0 0 0 14px;
+  margin: 0;
+  margin-inline-start: 14px;
 }
-@container (max-width:1580px) {
+@media (max-width: 1580px) {
   .orig .sift {
     flex-direction: row;
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     top: 60px;
     width: auto;
     overflow: auto hidden;
@@ -468,18 +491,19 @@
   .orig .sf.sfBin {
     flex: 0 0 44px;
     width: 44px;
-    margin: 0 0 0 14px;
+    margin: 0;
+    margin-inline-start: 14px;
   }
 }
-@container (max-width:1240px) {
+@media (max-width: 1240px) {
   .dz:is(.lights, .spot, .waxy) .sift {
     flex-direction: row;
     left: 50%;
-    translate: -50% 0;
+    transform: translateX(-50%);
     right: auto;
     top: 64px;
     width: max-content;
-    max-width: calc(100cqi - 24px);
+    max-width: calc(100vw - 24px);
     overflow: auto hidden;
     scrollbar-width: none;
   }
@@ -490,7 +514,8 @@
   .dz:is(.lights, .spot, .waxy) .sf.sfBin {
     flex: 0 0 44px;
     width: 44px;
-    margin: 0 0 0 14px;
+    margin: 0;
+    margin-inline-start: 14px;
   }
 }
 
@@ -498,7 +523,8 @@
 .dz .binGo {
   justify-self: start;
   height: 48px;
-  padding: 0 20px 0 16px;
+  padding-block: 0;
+  padding-inline: 16px 20px;
   border-radius: 14px;
   display: inline-flex;
   align-items: center;
@@ -520,7 +546,7 @@
   z-index: 38;
   overflow: hidden auto;
   color: #fefef2;
-  font-family: "Inter Variable", Inter, "Avenir Next", "Segoe UI", sans-serif;
+  font-family: "Inter Variable", Inter, "Vazirmatn Variable", "Avenir Next", "Segoe UI", sans-serif;
   animation: gateIn 0.45s ease-out;
   transition: opacity 0.5s;
   --prime: #f6ead8;
@@ -548,7 +574,7 @@
 .dz .gateX {
   position: absolute;
   z-index: 4;
-  right: 18px;
+  inset-inline-end: 18px;
   top: 12px;
 }
 .dz .gateIn {
@@ -673,7 +699,7 @@
 }
 .dz .fieldIn .key {
   position: absolute;
-  right: 1px;
+  inset-inline-end: 1px;
   top: 1px;
   opacity: 0.75;
 }
@@ -705,7 +731,7 @@
   text-align: center;
 }
 .dz .helloIn {
-  width: min(420px, 86cqi);
+  width: min(420px, 86vw);
 }
 .dz .helloFace {
   position: relative;
@@ -727,9 +753,9 @@
     scale: 0;
   }
 }
-.dz .helloName {
-  margin: 20px 0 0;
-  font-size: clamp(52px, 5cqi, 68px);
+.dz .helloIn .helloName {
+  margin-top: calc(20px - 0.75em);
+  font-size: clamp(52px, 5vw, 68px);
   line-height: 1.2;
   clip-path: inset(-20% -10% -20% -10%);
   animation: helloName 0.8s cubic-bezier(0.6, 0, 0.2, 1) 0.42s backwards;
@@ -749,7 +775,7 @@
   transition: opacity 0.25s;
 }
 /* on a phone it comes up over what you were writing */
-@container (max-width:760px) {
+@media (max-width: 760px) {
   .dz .gate {
     animation: gateUp 0.5s cubic-bezier(0.22, 1, 0.3, 1);
   }
@@ -761,7 +787,7 @@
     animation: none;
   }
   .dz .gateX {
-    right: 10px;
+    inset-inline-end: 10px;
     top: 8px;
   }
   .dz .gate.gone {
@@ -850,7 +876,7 @@
 .dz .day0:hover {
   z-index: 2;
 }
-@container (max-width:760px) {
+@media (max-width: 760px) {
   .dz .bin {
     opacity: 0.72;
   }
@@ -858,7 +884,7 @@
     padding: 0 14px !important;
     left: 0 !important;
     right: 0 !important;
-    translate: none !important;
+    transform: none !important;
     max-width: none !important;
     width: auto !important;
     flex-direction: row;
@@ -875,26 +901,27 @@
   .dz .sf.sfBin {
     flex: 0 0 44px !important;
     width: 44px !important;
-    margin: 0 0 0 10px !important;
+    margin: 0 !important;
+    margin-inline-start: 10px !important;
   }
   .dz .deal[data-n] {
-    --w: 34cqi;
-    --lap: -9cqi;
+    --w: 34vw;
+    --lap: -9vw;
   }
   .dz .deal[data-n="1"] {
-    --w: 62cqi;
+    --w: 62vw;
   }
   .dz .deal[data-n="2"] {
-    --w: 42cqi;
-    --lap: -3cqi;
+    --w: 42vw;
+    --lap: -3vw;
   }
   .dz .deal[data-n="4"] {
-    --w: 31cqi;
-    --lap: -13cqi;
+    --w: 31vw;
+    --lap: -13vw;
   }
   .dz .deal[data-n="5"] {
-    --w: 29cqi;
-    --lap: -15.5cqi;
+    --w: 29vw;
+    --lap: -15.5vw;
   }
   .dz .turn {
     display: none;
@@ -905,4 +932,39 @@
   .dz .key > span {
     max-width: 92px;
   }
+}
+
+/* ---- a dump that is still only on this phone: why, and a way to try again */
+.dz .held {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: start;
+  animation: dzin1 0.35s ease-out;
+}
+.dz .held svg {
+  flex: none;
+  opacity: 0.75;
+}
+.dz .held span {
+  flex: 0 1 auto;
+  opacity: 0.75;
+}
+.dz .held button {
+  flex: none;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 0 6px;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -141,7 +141,9 @@ export const test = base.extend<{ app: App }>({
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      // some of them switch the connection off
+      if (message.type() === "error" && !message.text().includes("ERR_INTERNET_DISCONNECTED"))
+        errors.push(message.text());
     });
     // asked about the home screen already; home.spec.ts is about that
     await page.addInitScript(() => {

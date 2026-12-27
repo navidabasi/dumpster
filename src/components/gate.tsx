@@ -1,8 +1,9 @@
 import { type FormEvent, useState } from "react";
-import { MIN_PASSWORD } from "@/data/types";
-import { cut, plural } from "@/lib/text";
+import { cut, dirOf } from "@/lib/text";
+import { MIN_PASSWORD, weakness } from "@/lib/password";
 import { THEMES } from "@/lib/themes";
-import { closeGate, enter, sendReset } from "@/state/account";
+import { closeGate, enterWith, enterWithGoogle, enterWithNewPassword, sendReset } from "@/state/account";
+import { useWords } from "@/state/lang";
 import { displayName, setState, useApp } from "@/state/store";
 import { Key } from "./buttons";
 import { GoogleLogo } from "./google-logo";
@@ -10,12 +11,15 @@ import { Face } from "./photos";
 import { useDialog } from "./sheets/dialog";
 
 /** The sign-up page: one small column in the light. Always in the default theme, whatever is behind it. */
-export function Gate({ mode }: { mode: "up" | "in" }) {
+type Mode = "up" | "in" | "new";
+
+export function Gate({ mode }: { mode: Mode }) {
   const ref = useDialog<HTMLElement>();
   const { theatre, day } = THEMES[useApp((s) => s.theme)];
   const gone = useApp((s) => s.gone);
   const hello = useApp((s) => s.hello !== null);
   const writing = useApp((s) => s.text.trim() !== "" || s.draft.length > 0);
+  const { close, gate: t } = useWords();
   return (
     <section
       ref={ref}
@@ -23,7 +27,7 @@ export function Gate({ mode }: { mode: "up" | "in" }) {
       className={`gate o skLight${day ? " day" : ""}${hello ? " hi" : ""}${gone ? " gone" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label={mode === "up" ? "sign up" : "sign in"}
+      aria-label={mode === "up" ? t.signUp : mode === "in" ? t.signIn : t.newPassword}
     >
       {theatre ? null : (
         <div className="gateRoom" aria-hidden="true">
@@ -33,7 +37,7 @@ export function Gate({ mode }: { mode: "up" | "in" }) {
           <div className="grain" />
         </div>
       )}
-      <Key label={writing ? "Back to your dump" : "Close"} icon="x" size={22} className="gateX" onClick={closeGate} />
+      <Key label={writing ? t.back : close} icon="x" size={22} className="gateX" onClick={closeGate} />
       <div className="gateIn">
         <Form mode={mode} />
       </div>
@@ -45,12 +49,19 @@ export function Gate({ mode }: { mode: "up" | "in" }) {
 /** One line of the dump that is waiting, so they can see it is still there. */
 function WaitingDump() {
   const text = useApp((s) => s.text.trim());
-  const photos = useApp((s) => s.draft.length);
-  return <p className="gateDump">{text ? cut(text, 90) : plural(photos, "photo")}</p>;
+  const count = useApp((s) => s.draft.length);
+  const { photos } = useWords();
+  return (
+    <p className="gateDump" dir={dirOf(text)}>
+      {text ? cut(text, 90) : photos(count)}
+    </p>
+  );
 }
 
-function Form({ mode }: { mode: "up" | "in" }) {
+function Form({ mode }: { mode: Mode }) {
   const up = mode === "up";
+  const renew = mode === "new";
+  const { gate: t, trouble: troubles } = useWords();
   const owe = useApp((s) => s.owe);
   const waitingDump = useApp((s) => s.owe && (s.text.trim() !== "" || s.draft.length > 0));
   const greeted = useApp((s) => s.hello !== null);
@@ -59,9 +70,12 @@ function Form({ mode }: { mode: "up" | "in" }) {
   const [password, setPassword] = useState("");
   const [peek, setPeek] = useState(false);
   const [waiting, setWaiting] = useState<"google" | "email" | "reset" | null>(null);
+  const before = useApp((s) => s.gateTrouble);
+  const coming = useApp((s) => s.coming);
   const [trouble, setTrouble] = useState("");
   const [good, setGood] = useState("");
-  const busy = waiting !== null || done;
+  const busy = waiting !== null || done || coming;
+  const word = trouble || good || (before && !coming ? troubles[before] : "");
 
   /** One thing at a time: while it runs, every button is off. */
   async function run(what: "google" | "email" | "reset", work: () => Promise<string | null>, after?: () => void) {
@@ -69,6 +83,7 @@ function Form({ mode }: { mode: "up" | "in" }) {
     setWaiting(what);
     setTrouble("");
     setGood("");
+    setState({ gateTrouble: null });
     const problem = await work();
     setWaiting(null);
     if (problem) setTrouble(problem);
@@ -81,98 +96,107 @@ function Form({ mode }: { mode: "up" | "in" }) {
     event.preventDefault();
     if (busy) return;
     setGood("");
-    if (!email.trim()) return setTrouble("type your email first.");
-    if (!looksLikeEmail) return setTrouble("that email doesn't look right.");
-    if (!password) return setTrouble("type a password too.");
-    if (up && password.length < MIN_PASSWORD) {
-      return setTrouble(`at least ${MIN_PASSWORD} characters for the password.`);
+    if (mode !== "new") {
+      if (!email.trim()) return setTrouble(t.noEmail);
+      if (!looksLikeEmail) return setTrouble(troubles["bad-email"]);
     }
-    void run("email", () => enter({ email, password, mode }));
+    if (!password) return setTrouble(t.noPassword);
+    const weak = mode === "in" ? null : weakness(password, email);
+    if (weak) return setTrouble(troubles[weak]);
+    void run("email", () => (mode === "new" ? enterWithNewPassword(password) : enterWith(mode, email, password)));
   }
 
   function reset() {
-    if (!looksLikeEmail) return setTrouble("type your email first, then tap that again.");
+    if (!looksLikeEmail) return setTrouble(t.emailFirst);
     void run(
       "reset",
       () => sendReset(email),
-      () => setGood("if it has an account, a link is on its way."),
+      () => setGood(t.sent),
     );
   }
 
   return (
     <form className="gateForm" data-anchor={greeted ? undefined : "2"} onSubmit={submit} noValidate>
-      <h1>{up ? "sign up" : "sign in"}</h1>
+      <h1>{up ? t.signUp : renew ? t.newPassword : t.signIn}</h1>
       {waitingDump ? <WaitingDump /> : null}
-      <p className="gateSub">
-        {owe ? "saves by itself once you're in." : up ? "keep your dumps, on every device." : "good to have you back."}
-      </p>
-      <button
-        type="button"
-        className="gBtn"
-        disabled={busy}
-        aria-busy={waiting === "google"}
-        onClick={() => void run("google", () => enter("google"))}
-      >
-        <GoogleLogo />
-        <span>Continue with Google</span>
-      </button>
-      <div className="gateOr">or</div>
-      <span className="fieldIn">
-        <input
-          type="email"
-          name="email"
-          autoComplete="email"
-          placeholder="email"
-          aria-label="Email"
-          value={email}
-          readOnly={busy}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </span>
+      <p className="gateSub">{owe ? t.saves : up ? t.why : renew ? t.newPasswordWhy : t.welcome}</p>
+      {renew ? null : (
+        <>
+          <button
+            type="button"
+            className="gBtn"
+            disabled={busy}
+            aria-busy={waiting === "google" || coming}
+            onClick={() => void run("google", enterWithGoogle)}
+          >
+            <GoogleLogo />
+            <span>{t.google}</span>
+          </button>
+          <div className="gateOr">{t.or}</div>
+          <span className="fieldIn">
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              placeholder={t.email}
+              aria-label={t.emailLabel}
+              dir="ltr"
+              value={email}
+              readOnly={busy}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </span>
+        </>
+      )}
       <span className="fieldIn">
         <input
           type={peek ? "text" : "password"}
           name="password"
-          autoComplete={up ? "new-password" : "current-password"}
-          placeholder="password"
-          aria-label={up ? `Password, at least ${MIN_PASSWORD} characters` : "Password"}
+          autoComplete={mode === "in" ? "current-password" : "new-password"}
+          placeholder={t.password}
+          aria-label={mode === "in" ? t.passwordLabel : t.newPasswordLabel(MIN_PASSWORD)}
+          dir="ltr"
           value={password}
           readOnly={busy}
           onChange={(event) => setPassword(event.target.value)}
         />
         <Key
-          label={peek ? "Hide the password" : "Show the password"}
+          label={peek ? t.hidePassword : t.showPassword}
           icon={peek ? "eyeoff" : "eye"}
           size={19}
           onClick={() => setPeek(!peek)}
         />
       </span>
-      {trouble || good ? (
-        <p className="gateWord" role={trouble ? "alert" : "status"}>
-          {trouble || good}
+      {word ? (
+        <p className="gateWord" role={good ? "status" : "alert"}>
+          {word}
         </p>
-      ) : null}
+      ) : mode === "in" ? null : (
+        <p className="gateHint">{t.passwordHint(MIN_PASSWORD)}</p>
+      )}
       <button type="submit" className="gateGo" disabled={busy} aria-busy={waiting === "email"}>
-        {waiting === "email" ? "one moment..." : up ? "create account" : "sign in"}
+        {waiting === "email" || coming ? t.wait : up ? t.create : renew ? t.saveIt : t.signIn}
       </button>
-      <p className="gateSwap">
-        {up ? "already have an account?" : "new here?"}{" "}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setTrouble("");
-            setGood("");
-            setState({ gate: up ? "in" : "up" });
-          }}
-        >
-          {up ? "sign in" : "sign up"}
-        </button>
-      </p>
-      {up ? null : (
+      {renew ? null : (
+        <p className="gateSwap">
+          {up ? t.known : t.fresh}{" "}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setTrouble("");
+              setGood("");
+              setState({ gate: up ? "in" : "up", gateTrouble: null });
+            }}
+          >
+            {up ? t.signIn : t.signUp}
+          </button>
+        </p>
+      )}
+      {mode !== "in" ? null : (
         <p className="gateSwap">
           <button type="button" disabled={busy} onClick={reset}>
-            forgot your password?
+            {t.forgot}
           </button>
         </p>
       )}
@@ -188,18 +212,15 @@ function Hello() {
   const name = useApp(displayName);
   const owe = useApp((s) => s.owe);
   const some = useApp((s) => s.dumps.length > 0);
+  const t = useWords().gate;
   return (
     <div className="hello" role="status">
       <div className="helloIn" data-anchor="2">
         <span className="helloFace">
           <Face />
         </span>
-        <p className="script helloName">
-          {isNew ? "hey" : "welcome back"}, {firstName(name)}.
-        </p>
-        <p className="helloSub">
-          {owe ? "saving your dump" : some || !isNew ? "opening your dumps" : "this is yours now"}
-        </p>
+        <p className="script helloName">{(isNew ? t.hey : t.welcomeBack)(firstName(name))}</p>
+        <p className="helloSub">{owe ? t.saving : some || !isNew ? t.opening : t.yours}</p>
       </div>
     </div>
   );

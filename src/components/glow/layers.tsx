@@ -1,10 +1,11 @@
 import { type CSSProperties, memo } from "react";
 import type { Dump } from "@/data/types";
-import { shortDate } from "@/lib/dates";
-import { blobSize } from "@/lib/text";
+import { blobSize, dirOf } from "@/lib/text";
 import { SOIL, type Theme } from "@/lib/themes";
+import { useWords } from "@/state/lang";
 import { useApp } from "@/state/store";
 import { clickToEdit, useDay } from "../edit-tools";
+import { Writer } from "../photos";
 import { Section } from "../section";
 import { DumpExtras, EditForm } from "./entry";
 
@@ -38,6 +39,7 @@ type Props = {
 export const Layer = memo(function Layer({ dump, k, seed, theme, fresh }: Props) {
   const editing = useApp((s) => s.edit === dump.id);
   const day = useDay(dump);
+  const { dates } = useWords();
   const [bg, ink] = soil(k);
   return (
     <Section
@@ -49,12 +51,13 @@ export const Layer = memo(function Layer({ dump, k, seed, theme, fresh }: Props)
     >
       <Edge seed={seed} fill={bg} />
       <article className="dug" onClick={clickToEdit(dump)}>
-        <h2>{shortDate(day)}</h2>
+        <h2>{dates.short(day)}</h2>
+        <Writer dump={dump} />
         {editing ? (
           <EditForm dump={dump} theme={theme} className="dugBody" style={wordSize(dump.body)} />
         ) : (
           <>
-            <p className="dugBody" style={wordSize(dump.body)}>
+            <p className="dugBody" dir={dirOf(dump.body)} style={wordSize(dump.body)}>
               {dump.body}
             </p>
             <DumpExtras dump={dump} k={k} />

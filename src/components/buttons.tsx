@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { type Dump, IMAGE_TYPES } from "@/data/types";
 import type { IconName } from "@/lib/icons";
 import { like } from "@/state/dumps";
+import { useWords } from "@/state/lang";
 import { Icon } from "./icon";
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "title"> & {
@@ -34,10 +35,11 @@ type Clip = {
 
 /** The paperclip: picks photos. */
 export function ClipKey({ label, size, count, busy, pick, className = "key clipKey", children }: Clip) {
+  const { num } = useWords();
   return (
     <label className={className} title={label} aria-busy={busy}>
       <Icon name="clip" size={size} />
-      {count ? <b className="cnt">{count}</b> : null}
+      {count ? <b className="cnt">{num(count)}</b> : null}
       <input
         type="file"
         accept={IMAGE_TYPES.join(",")}
@@ -54,12 +56,11 @@ export function ClipKey({ label, size, count, busy, pick, className = "key clipK
   );
 }
 
-export const heartLabel = (fav: boolean): string => (fav ? "Remove from favorites" : "Add to favorites");
-
 export function Heart({ dump, size, className = "heartKey" }: { dump: Dump; size: number; className?: string }) {
+  const t = useWords().dump;
   return (
     <Key
-      label={heartLabel(dump.fav)}
+      label={dump.fav ? t.unlike : t.like}
       icon="heart"
       size={size}
       className={className}
@@ -71,6 +72,3 @@ export function Heart({ dump, size, className = "heartKey" }: { dump: Dump; size
     />
   );
 }
-
-export const fileLabel = (folder: string | null): string =>
-  folder ? `In ${folder}. Change the folder` : "Put it in a folder";
