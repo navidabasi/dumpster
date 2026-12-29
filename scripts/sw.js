@@ -81,15 +81,21 @@ self.addEventListener("message", (event) => {
 });
 // A reminder, or a folder that is about to close. The words come from the phone itself, see src/state/bell.ts.
 self.addEventListener("push", (event) => {
-  const body = event.data?.text();
+  // "fav:" in front: they were away for long, and tapping it opens one of their favorites
+  const [, fav, body] = /^(fav:)?(.*)$/s.exec(event.data?.text() ?? "");
   if (!body) return;
-  const look = { body, icon: "/icons/192.png", badge: "/icons/badge.png", tag: "dumpster", dir: "auto" };
+  const look = { body, icon: "/icons/192.png", badge: "/icons/badge.png", tag: "dumpster", dir: "auto", data: fav };
   event.waitUntil(self.registration.showNotification("dumpster", look));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
-    self.clients.matchAll({ type: "window" }).then(([open]) => (open ? open.focus() : self.clients.openWindow("/"))),
+    self.clients.matchAll({ type: "window" }).then(async ([open]) => {
+      const fav = event.notification.data ? "/?fav" : null;
+      if (!open) return self.clients.openWindow(fav ?? "/");
+      await open.focus();
+      if (fav) await open.navigate(fav);
+    }),
   );
 });
 self.addEventListener("fetch", (event) => {

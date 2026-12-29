@@ -10,7 +10,7 @@ import { wordsFor, wordsNow } from "./lang";
 import { flyHome } from "./motion";
 import { restoreBell, silence } from "./bell";
 import { removeLock } from "./lock";
-import { ask, go, say } from "./nav";
+import { ask, go, say, showFavorite } from "./nav";
 import { forgetPhotos, showPhotoFrom } from "./photos";
 import { calm, rig } from "./rig";
 import { getState, setState, subscribe } from "./store";
@@ -101,10 +101,12 @@ function supabaseSays(): TroubleCode | null {
 }
 
 async function findOut(): Promise<void> {
-  // the way back from Google, or from the link in an email
+  // the way back from Google, or from the link in an email, or from a notification
   const back = new URLSearchParams(location.search);
   const [came, link] = [back.get("in"), back.get("link")];
-  if (came || link) history.replaceState(null, "", location.pathname);
+  const fav = back.has("fav");
+  if (came || link || fav) history.replaceState(null, "", location.pathname);
+  if (fav) void whenLoaded().then(showFavorite);
   if (link) {
     arrive(readWho());
     if (back.get("new")) {

@@ -33,6 +33,7 @@ export type ApiEnv = Supabase & {
     put(bell: Bell): Promise<void>;
     drop(endpoint?: string): Promise<void>;
     closing(folder: string): Promise<void>;
+    here(wrote: number): Promise<void>;
   }>;
   PUSH_KEY?: string;
 };
@@ -233,6 +234,17 @@ async function tellThem(op: unknown, shared: Shared | null, env: ApiEnv, who: Wh
   await Promise.all(others.map(({ uid }) => env.BELLS.getByName(uid).closing(folder.name)));
 }
 
+/**
+ * They are here, or wrote something: the reminders go by that, see reminder() in bell.ts. An app that stays open
+ * asks every two minutes; that is one visit.
+ */
+async function noteVisit(op: unknown, since: unknown, env: ApiEnv, who: Who): Promise<void> {
+  const { do: what, createdAt } = (op ?? {}) as { do?: string; createdAt?: unknown };
+  const wrote = what === "add" ? Math.min(Date.now(), Number(createdAt) || 0) : 0;
+  const stillOpen = Date.now() - Date.parse(String(since)) < 60 * 60_000;
+  if (wrote || !stillOpen) await env.BELLS.getByName(who.uid).here(wrote);
+}
+
 /** Does one thing if there is one to do, and tells everything that is new. */
 async function sync(
   request: Request,
@@ -249,6 +261,7 @@ async function sync(
     if (uid !== who.uid) throw new Refusal(401, "signed-out");
     const { free, ...news } = await call<News>(env, "sync", { op, since, known }, who);
     context.waitUntil(tellThem(op, news.shared, env, who).catch(() => {}));
+    context.waitUntil(noteVisit(op, since, env, who).catch(() => {}));
     if (free.length) context.waitUntil(clear(free, env, who).catch(() => {}));
     return say(
       200,

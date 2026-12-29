@@ -9,7 +9,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT } fro
 import { getPlatformProxy } from "wrangler";
 import { weakness } from "../src/lib/password.ts";
 import { api, seenPhoto } from "../worker/api.ts";
-import { bellFrom, nextTime } from "../worker/bell.ts";
+import { bellFrom, nextTime, reminder } from "../worker/bell.ts";
 import { files } from "../worker/files.ts";
 import { deliver } from "../worker/push.ts";
 import { after, NOTHING, withNews } from "../src/data/holds.ts";
@@ -26,8 +26,8 @@ const schema = ["202612270001_accounts_and_dumps", "202612270002_sharing_and_lea
 let db, cloudflare, bucket, keys, ours, strangers;
 /** What Supabase's sign-in says next, and everything it was asked. */
 let auth, asked;
-/** What has leaked, what was counted, and whose phones ring. */
-let leaked, counted, rung;
+/** What has leaked, what was counted, whose phones ring, and who was here. */
+let leaked, counted, rung, visits;
 const waiting = [];
 
 before(async () => {
@@ -85,6 +85,7 @@ beforeEach(async () => {
   leaked = "0018A45C4D1DEF81644B54AB7F969B88D65:3";
   counted = new Map();
   rung = [];
+  visits = [];
   auth = () => Response.json({}, { status: 500 });
   await db.exec(`delete from auth.users; insert into auth.users values ('${MIA}'), ('${EVE}')`);
 });
@@ -131,6 +132,7 @@ const env = (more = {}) => ({
       put: async (bell) => rung.push([uid, "put", bell.at]),
       drop: async (endpoint) => rung.push([uid, "drop", endpoint]),
       closing: async (folder) => rung.push([uid, "closing", folder]),
+      here: async (wrote) => visits.push([uid, wrote]),
     }),
   },
   ...more,
@@ -659,7 +661,8 @@ it("only takes the address of a real push service", async () => {
     lines: ["write something?"],
     closing: "{folder} closes",
   };
-  assert.deepEqual(bellFrom(good), good);
+  assert.deepEqual(bellFrom(good), good, "from an older version of the app");
+  assert.deepEqual(bellFrom({ ...good, away: "remember?" }), { ...good, away: "remember?" });
   for (const endpoint of [
     "http://web.push.apple.com/a",
     "https://evil.test/",
@@ -674,6 +677,8 @@ it("only takes the address of a real push service", async () => {
     { lines: [] },
     { lines: ["x".repeat(201)] },
     { push: null },
+    { away: "x".repeat(201) },
+    { away: 1 },
   ])
     assert.equal(bellFrom({ ...good, ...wrong }), null, JSON.stringify(wrong));
   assert.equal((await does("/api/bell", good, await token(MIA))).status, 200);
@@ -686,6 +691,49 @@ it("knows when it is nine in the evening somewhere, also when the clocks change"
   assert.equal(next("Asia/Tehran", "2026-12-27T17:30:00Z"), "2026-12-28T17:30:00.000Z", "once a day");
   assert.equal(next("Europe/Berlin", "2026-10-24T20:00:00Z"), "2026-10-25T20:00:00.000Z", "the day summer time ends");
   assert.equal(next("Europe/Berlin", "2026-03-28T21:00:00Z"), "2026-03-29T19:00:00.000Z", "and starts");
+});
+
+it("doesn't remind anyone who wrote that day, and after a week away it is about a favorite", () => {
+  const bell = { at: "21:00", zone: "Asia/Tehran", lines: ["write something?"], away: "remember this one?" };
+  const time = (iso) => Date.parse(iso);
+  // nine in the evening in Tehran, and a moment later
+  const now = time("2026-12-27T17:30:02Z");
+  const here = now - 1000;
+  const write = "write something?";
+  const says = (last, more = {}, at = now) => reminder({ ...bell, ...more }, last, at);
+  assert.equal(says({}), write, "nothing is known yet");
+  assert.equal(says({ here, wrote: time("2026-12-27T17:29:00Z") }), null, "a minute ago");
+  assert.equal(says({ here, wrote: time("2026-12-26T20:31:00Z") }), null, "just after midnight there");
+  assert.equal(says({ here, wrote: time("2026-12-26T20:29:00Z") }), write, "just before it");
+  assert.equal(says({ here }, { at: "22:00" }), null, "not its time");
+  assert.equal(says({ here }, { at: null }), null, "turned off");
+  // 23:55, and the alarm comes ten minutes late, on the next day
+  const late = time("2026-12-27T20:35:00Z");
+  assert.equal(says({ here, wrote: time("2026-12-27T10:00:00Z") }, { at: "23:55" }, late), null);
+
+  const away = (days) => ({ here: now - days * 86_400_000, wrote: now - days * 86_400_000 });
+  const heard = [0, 1, 6, 7, 8, 13, 14].map((days) => says({ ...away(days), wrote: 0 }));
+  const favorite = "fav:remember this one?";
+  assert.deepEqual(heard, [write, write, write, favorite, write, write, favorite]);
+  assert.equal(says(away(7), { away: undefined }), write, "an older version of the app can't open one");
+});
+
+it("remembers when someone was here and wrote, but not every look of an app that stays open", async () => {
+  const mia = await token(MIA);
+  const ask = async (op, since) => {
+    visits = [];
+    assert.equal((await post("/api/sync", { op, since }, { headers: jar(mia) })).status, 200);
+    await Promise.all(waiting.splice(0));
+    return visits;
+  };
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  assert.deepEqual(await ask(null, null), [[MIA, 0]]);
+  assert.deepEqual(await ask(null, ago(2)), []);
+  assert.deepEqual(await ask(null, ago(61)), [[MIA, 0]]);
+  assert.deepEqual(await ask(dump("d1", { createdAt: 5000 }), ago(2)), [[MIA, 5000]], "when it was written");
+  const [[, wrote]] = await ask(dump("d2", { createdAt: Date.now() + 9e8 }), ago(2));
+  assert.ok(wrote <= Date.now(), "a phone whose clock is ahead");
+  assert.deepEqual(await ask({ do: "edit", id: "d1", fav: true }, ago(2)), []);
 });
 
 it("locks a notification so that only that phone can read it", async () => {

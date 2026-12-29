@@ -184,6 +184,14 @@ export const showDump = (id: string, sift: string | null = null): void => {
   if (i >= 0) go({ view: "timeline", sift, i });
 };
 
+/** Any of their favorites, or any dump if there are none. For who comes back from a notification after a long time. */
+export function showFavorite(): void {
+  const { dumps } = getState();
+  const favorites = dumps.filter((dump) => dump.fav);
+  const some = favorites.length ? favorites : dumps;
+  if (some.length) showDump(some[Math.floor(Math.random() * some.length)].id);
+}
+
 export function showSift(sift: string | null): void {
   const s = getState();
   go({

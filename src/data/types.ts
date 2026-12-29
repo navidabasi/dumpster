@@ -97,4 +97,5 @@ export type Bell = {
   zone: string;
   lines: string[];
   closing: string;
+  away: string;
 };

@@ -51,6 +51,24 @@ test("folders: make one, file a dump, filter by it, delete it and keep the dump"
   expect(dumps.map((dump) => dump.folderId)).toEqual([null, null]);
 });
 
+test("a notification after a long time away opens a favorite", async ({ app, page }) => {
+  await app.withDumps("newest", "loved", "oldest");
+  await page.goto("/?fav");
+  await expect(app.lit).toBeVisible({ timeout: 15_000 }); // any of them, as long as none has a heart
+  await app.still();
+  await app.tab("timeline");
+  await expect(app.lit).toContainText("newest");
+  await app.still();
+  await page.keyboard.press("ArrowDown");
+  await expect(app.lit).toContainText("loved");
+  await app.lit.getByRole("button", { name: "Add to favorites" }).click();
+  await expect.poll(async () => (await app.stored()).dumps.filter(({ fav }) => fav).length).toBe(1);
+
+  await page.goto("/?fav");
+  await expect(app.lit).toContainText("loved", { timeout: 15_000 });
+  expect(new URL(page.url()).search).toBe("");
+});
+
 test("favorites filter shows only hearts, and says so when there are none", async ({ app, page }) => {
   await app.withDumps("plain", "loved");
   await app.menu("favorites");

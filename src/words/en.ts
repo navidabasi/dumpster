@@ -347,6 +347,8 @@ export const en = {
       "what are you still thinking about?",
     ],
     closing: "{folder} stops being shared in 48 hours. keep a copy of what you want.",
+    /** After a week away. Tapping it opens one of their favorites, or any dump if they have none. */
+    away: "it's been a while. remember this one?",
   },
 
   menu: {

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { nextTime, type Bell } from "./bell.ts";
+import { nextTime, reminder, type Bell } from "./bell.ts";
 import { deliver, type PushKeys } from "./push.ts";
 
 // The two things that have to be remembered between questions, each in its own small place at Cloudflare.
@@ -26,7 +26,7 @@ export class Counter extends DurableObject {
   }
 }
 
-/** One for each account that wants to be reminded: knows its phones and the time, and wakes itself up. */
+/** One for each account: knows its phones, when to remind them and when they were last here, and wakes itself up. */
 export class Bells extends DurableObject<PushKeys> {
   private async read(): Promise<Record<string, Bell>> {
     return (await this.ctx.storage.get<Record<string, Bell>>("bells")) ?? {};
@@ -52,6 +52,13 @@ export class Bells extends DurableObject<PushKeys> {
     await this.write(bells);
   }
 
+  /** They just opened the app, or wrote something at `wrote`; 0 if they didn't. */
+  async here(wrote: number): Promise<void> {
+    const before = (await this.ctx.storage.get<number>("wrote")) ?? 0;
+    // one that waited for a connection can be older than the last
+    await this.ctx.storage.put({ here: Date.now(), wrote: Math.max(before, wrote) });
+  }
+
   /** Tells every phone something, and forgets the ones that want no more. `say` picks the words, which came from the phone itself, in its language. */
   private async tell(bells: Record<string, Bell>, say: (bell: Bell) => string | null): Promise<void> {
     await Promise.all(
@@ -70,11 +77,11 @@ export class Bells extends DurableObject<PushKeys> {
 
   async alarm(): Promise<void> {
     const bells = await this.read();
-    const now = Date.now();
-    await this.tell(bells, ({ at, zone, lines }) =>
-      // the alarm is for the earliest of them. a little late is still on time
-      at && nextTime(at, zone, now - 15 * 60_000) <= now ? lines[Math.floor(Math.random() * lines.length)] : null,
-    );
+    const last = {
+      wrote: await this.ctx.storage.get<number>("wrote"),
+      here: await this.ctx.storage.get<number>("here"),
+    };
+    await this.tell(bells, (bell) => reminder(bell, last));
     await this.write(bells);
   }
 }

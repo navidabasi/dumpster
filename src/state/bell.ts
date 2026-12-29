@@ -54,7 +54,7 @@ async function subscribe(): Promise<PushSubscription> {
 
 async function tell(uid: string, at: string | null): Promise<void> {
   const { endpoint, keys } = (await subscribe()).toJSON();
-  const { lines, closing } = wordsNow().bell;
+  const { lines, closing, away } = wordsNow().bell;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const bell: Bell = {
     push: { endpoint: endpoint!, p256dh: keys!.p256dh, auth: keys!.auth },
@@ -62,6 +62,7 @@ async function tell(uid: string, at: string | null): Promise<void> {
     zone,
     lines,
     closing,
+    away,
   };
   const told = JSON.stringify(bell);
   if (read()?.told !== told) await (await remote()).bell(bell);
